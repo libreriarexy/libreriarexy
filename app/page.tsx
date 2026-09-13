@@ -101,47 +101,99 @@ export default async function Home() {
 
       <BannerCarousel initialBanners={banners} />
 
-      <main className="container pb-12 md:pb-20 space-y-16 md:space-y-24">
-        {/* Trust & Value Proposition Bar */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 md:p-6 bg-zinc-50/80 rounded-3xl border border-zinc-200/70 shadow-sm -mt-4 relative z-10">
-          <div className="flex items-center gap-4 p-4 rounded-2xl bg-white shadow-sm border border-zinc-100 hover:border-[#facc15] transition-colors">
-            <div className="h-12 w-12 rounded-xl bg-amber-50 flex items-center justify-center text-2xl flex-shrink-0 shadow-inner">
-              🚚
+      <main className="container pb-12 md:pb-20 space-y-16 md:space-y-24 mt-8 md:mt-12">
+        {/* Presentation Text Section */}
+        <section className="bg-white/95 backdrop-blur-md p-8 md:p-16 rounded-[2.5rem] shadow-2xl border border-zinc-100 relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-64 h-64 bg-[#facc15]/10 rounded-full blur-3xl -mr-32 -mt-32"></div>
+          <div className="absolute bottom-0 left-0 w-48 h-48 bg-[#122241]/5 rounded-full blur-3xl -ml-24 -mb-24"></div>
+
+          <div className="max-w-4xl mx-auto space-y-10 relative z-10">
+            <div className="flex items-center gap-4">
+              <div className="relative h-14 w-14 md:h-16 md:w-16 rounded-2xl overflow-hidden shadow-lg flex-shrink-0 bg-[#122241]">
+                <Image
+                  src="/logo.jpg"
+                  alt="Logo Librería Rexy"
+                  fill
+                  className="object-cover"
+                />
+              </div>
+              <h2 className="text-3xl md:text-5xl font-black text-[#122241] tracking-tight">
+                Hola, somos <span className="text-[#facc15] [text-shadow:_-1px_-1px_0_#122241,1px_-1px_0_#122241,-1px_1px_0_#122241,1px_1px_0_#122241]">Librería Rexy</span>
+              </h2>
             </div>
-            <div>
-              <h4 className="font-black text-[#122241] text-sm uppercase tracking-wide">Envíos y Retiros</h4>
-              <p className="text-xs text-[#122241]/70 font-medium">Entregas ágiles y coordinadas a tu medida.</p>
+
+            <div className="space-y-6 text-lg md:text-xl text-[#122241]/80 leading-relaxed font-medium">
+              <p>
+                Un espacio pensado para quienes aman crear, estudiar, trabajar y resolver todo en un solo lugar.
+                En <span className="font-bold text-[#122241]">Rexy</span> vas a encontrar artículos de librería, papelería, insumos escolares, artículos de informática y mucho más, siempre buscando <span className="text-[#122241] underline decoration-[#facc15] decoration-4 underline-offset-4">buena calidad, buenos precios</span> y soluciones prácticas para el día a día.
+              </p>
+
+              <p>
+                Creamos esta tienda online para que puedas ver todo nuestro catálogo de forma simple, comprar cuando quieras y aprovechar beneficios exclusivos.
+                Si te logueás, vas a acceder a precios especiales, promociones, historial de compras y novedades antes que nadie.
+              </p>
+
+              <div className="pt-4 flex flex-col items-center gap-8">
+                <div className="h-0.5 w-full bg-gradient-to-r from-transparent via-[#facc15] to-transparent"></div>
+                <p className="font-black text-2xl md:text-3xl text-[#122241] italic tracking-tight text-center">
+                  Pasá, mirá tranquilo y hacé de Rexy tu librería de confianza.
+                </p>
+
+                <Link href="/catalog">
+                  <Button className="bg-[#122241] hover:bg-[#122241]/90 text-white font-black px-12 py-8 rounded-2xl text-2xl shadow-2xl transition-all hover:scale-105 group">
+                    Acceder al Catálogo
+                    <ArrowRight className="ml-3 h-8 w-8 text-[#facc15] group-hover:translate-x-2 transition-transform" />
+                  </Button>
+                </Link>
+              </div>
             </div>
           </div>
+        </section>
 
-          <div className="flex items-center gap-4 p-4 rounded-2xl bg-white shadow-sm border border-zinc-100 hover:border-[#facc15] transition-colors">
-            <div className="h-12 w-12 rounded-xl bg-blue-50 flex items-center justify-center text-2xl flex-shrink-0 shadow-inner">
-              🏷️
+        {/* Featured Products Section */}
+        <section id="destacados" className="space-y-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#facc15]/20 text-[#122241] text-xs font-black uppercase tracking-wider">
+                <Star className="h-3.5 w-3.5 fill-[#facc15] text-[#122241]" />
+                Los Más Pedidos
+              </div>
+              <h2 className="text-3xl md:text-4xl font-black text-[#122241] uppercase tracking-tight">
+                Los Favoritos de Rexy 🦖
+              </h2>
+              <p className="text-[#122241]/70 font-medium">
+                Una selección de los artículos preferidos con stock disponible para tu pedido.
+              </p>
             </div>
-            <div>
-              <h4 className="font-black text-[#122241] text-sm uppercase tracking-wide">Precios Mayoristas</h4>
-              <p className="text-xs text-[#122241]/70 font-medium">Beneficios exclusivos para clientes registrados.</p>
-            </div>
+
+            <Link
+              href="/catalog"
+              className="inline-flex items-center text-sm font-black text-[#122241] hover:text-[#facc15] group transition-colors"
+            >
+              Ver todo el catálogo
+              <ArrowRight className="ml-1.5 h-4 w-4 group-hover:translate-x-1 transition-transform" />
+            </Link>
           </div>
 
-          <div className="flex items-center gap-4 p-4 rounded-2xl bg-white shadow-sm border border-zinc-100 hover:border-[#facc15] transition-colors">
-            <div className="h-12 w-12 rounded-xl bg-emerald-50 flex items-center justify-center text-2xl flex-shrink-0 shadow-inner">
-              💬
+          {featuredProducts.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+              {featuredProducts.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
             </div>
-            <div>
-              <h4 className="font-black text-[#122241] text-sm uppercase tracking-wide">Atención WhatsApp</h4>
-              <p className="text-xs text-[#122241]/70 font-medium">Asesoramiento directo para tus listas y dudas.</p>
+          ) : (
+            <div className="text-center py-16 bg-zinc-50 rounded-3xl border border-dashed border-zinc-200">
+              <p className="text-zinc-500 font-medium">No hay productos disponibles actualmente.</p>
             </div>
-          </div>
+          )}
 
-          <div className="flex items-center gap-4 p-4 rounded-2xl bg-white shadow-sm border border-zinc-100 hover:border-[#facc15] transition-colors">
-            <div className="h-12 w-12 rounded-xl bg-yellow-50 flex items-center justify-center text-2xl flex-shrink-0 shadow-inner">
-              🦖
-            </div>
-            <div>
-              <h4 className="font-black text-[#122241] text-sm uppercase tracking-wide">Garantía Rexy</h4>
-              <p className="text-xs text-[#122241]/70 font-medium">Calidad asegurada en cada artículo que elijas.</p>
-            </div>
+          <div className="pt-4 flex justify-center">
+            <Link href="/catalog">
+              <Button className="bg-[#122241] hover:bg-[#122241]/90 text-white font-black px-10 py-7 rounded-2xl text-xl shadow-2xl transition-all hover:scale-105 group border border-[#facc15]/30">
+                Ver Catálogo Completo ({activeProducts.length} productos)
+                <ArrowRight className="ml-3 h-6 w-6 text-[#facc15] group-hover:translate-x-2 transition-transform" />
+              </Button>
+            </Link>
           </div>
         </section>
 
@@ -217,101 +269,6 @@ export default async function Home() {
                 </Link>
               );
             })}
-          </div>
-        </section>
-
-        {/* Featured Products Section */}
-        <section id="destacados" className="space-y-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div className="space-y-1">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#facc15]/20 text-[#122241] text-xs font-black uppercase tracking-wider">
-                <Star className="h-3.5 w-3.5 fill-[#facc15] text-[#122241]" />
-                Los Más Pedidos
-              </div>
-              <h2 className="text-3xl md:text-4xl font-black text-[#122241] uppercase tracking-tight">
-                Los Favoritos de Rexy 🦖
-              </h2>
-              <p className="text-[#122241]/70 font-medium">
-                Una selección de los artículos preferidos con stock disponible para tu pedido.
-              </p>
-            </div>
-
-            <Link
-              href="/catalog"
-              className="inline-flex items-center text-sm font-black text-[#122241] hover:text-[#facc15] group transition-colors"
-            >
-              Ver todo el catálogo
-              <ArrowRight className="ml-1.5 h-4 w-4 group-hover:translate-x-1 transition-transform" />
-            </Link>
-          </div>
-
-          {featuredProducts.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-              {featuredProducts.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
-          ) : (
-            <div className="text-center py-16 bg-zinc-50 rounded-3xl border border-dashed border-zinc-200">
-              <p className="text-zinc-500 font-medium">No hay productos disponibles actualmente.</p>
-            </div>
-          )}
-
-          <div className="pt-4 flex justify-center">
-            <Link href="/catalog">
-              <Button className="bg-[#122241] hover:bg-[#122241]/90 text-white font-black px-10 py-7 rounded-2xl text-xl shadow-2xl transition-all hover:scale-105 group border border-[#facc15]/30">
-                Ver Catálogo Completo ({activeProducts.length} productos)
-                <ArrowRight className="ml-3 h-6 w-6 text-[#facc15] group-hover:translate-x-2 transition-transform" />
-              </Button>
-            </Link>
-          </div>
-        </section>
-
-        {/* Presentation Text Section */}
-        <section className="bg-white/95 backdrop-blur-md p-8 md:p-16 rounded-[2.5rem] shadow-2xl border border-white/20 relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-[#facc15]/10 rounded-full blur-3xl -mr-32 -mt-32"></div>
-          <div className="absolute bottom-0 left-0 w-48 h-48 bg-[#122241]/5 rounded-full blur-3xl -ml-24 -mb-24"></div>
-
-          <div className="max-w-4xl mx-auto space-y-10 relative z-10">
-            <div className="flex items-center gap-4">
-              <div className="relative h-14 w-14 md:h-16 md:w-16 rounded-2xl overflow-hidden shadow-lg flex-shrink-0 bg-[#122241]">
-                <Image
-                  src="/logo.jpg"
-                  alt="Logo Librería Rexy"
-                  fill
-                  className="object-cover"
-                />
-              </div>
-              <h2 className="text-3xl md:text-5xl font-black text-[#122241] tracking-tight">
-                Hola, somos <span className="text-[#facc15] [text-shadow:_-1px_-1px_0_#122241,1px_-1px_0_#122241,-1px_1px_0_#122241,1px_1px_0_#122241]">Librería Rexy</span>
-              </h2>
-            </div>
-
-            <div className="space-y-6 text-lg md:text-xl text-[#122241]/80 leading-relaxed font-medium">
-              <p>
-                Un espacio pensado para quienes aman crear, estudiar, trabajar y resolver todo en un solo lugar.
-                En <span className="font-bold text-[#122241]">Rexy</span> vas a encontrar artículos de librería, papelería, insumos escolares, artículos de informática y mucho más, siempre buscando <span className="text-[#122241] underline decoration-[#facc15] decoration-4 underline-offset-4">buena calidad, buenos precios</span> y soluciones prácticas para el día a día.
-              </p>
-
-              <p>
-                Creamos esta tienda online para que puedas ver todo nuestro catálogo de forma simple, comprar cuando quieras y aprovechar beneficios exclusivos.
-                Si te logueás, vas a acceder a precios especiales, promociones, historial de compras y novedades antes que nadie.
-              </p>
-
-              <div className="pt-4 flex flex-col items-center gap-8">
-                <div className="h-0.5 w-full bg-gradient-to-r from-transparent via-[#facc15] to-transparent"></div>
-                <p className="font-black text-2xl md:text-3xl text-[#122241] italic tracking-tight text-center">
-                  Pasá, mirá tranquilo y hacé de Rexy tu librería de confianza.
-                </p>
-
-                <Link href="/catalog">
-                  <Button className="bg-[#122241] hover:bg-[#122241]/90 text-white font-black px-12 py-8 rounded-2xl text-2xl shadow-2xl transition-all hover:scale-105 group">
-                    Acceder al Catálogo
-                    <ArrowRight className="ml-3 h-8 w-8 text-[#facc15] group-hover:translate-x-2 transition-transform" />
-                  </Button>
-                </Link>
-              </div>
-            </div>
           </div>
         </section>
       </main>
