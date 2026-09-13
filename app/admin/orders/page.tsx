@@ -4,6 +4,8 @@ import { OrderStatusSelector } from "@/components/admin/order-status-selector";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
+export const dynamic = 'force-dynamic';
+
 export default async function AdminOrdersPage() {
     const orders = await db.getOrders();
 

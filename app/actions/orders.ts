@@ -54,14 +54,47 @@ export async function createOrder(
             updatedAt: new Date().toISOString()
         });
 
-        // 4. Send Email
-        const subject = `Confirmación de Pedido #${orderId.slice(0, 8)}`;
+        // 4. Send Email to Customer
+        const itemsListHtml = itemsWithCost
+            .map(i => `<li>${i.quantity} x ${i.productName} ($${(i.priceAtPurchase * i.quantity).toLocaleString("es-AR")})</li>`)
+            .join("");
+
+        const subject = `Confirmación de Pedido #${orderId.slice(0, 8)} - Librería Rexy`;
         const html = `
-        <h1>Gracias por su compra</h1>
-        <p>Hemos recibido su pedido por un total de <strong>$${total.toLocaleString("es-AR")}</strong>.</p>
-        <p>Queda pendiente de preparación.</p>
-    `;
-        await sendEmail(userEmail, subject, html);
+            <h2>¡Gracias por tu compra!</h2>
+            <p>Hemos recibido tu pedido por un total de <strong>$${total.toLocaleString("es-AR")}</strong>.</p>
+            <div class="card">
+                <p><strong>Nro. de Pedido:</strong> #${orderId.slice(0, 8)}</p>
+                <p><strong>Detalle de Artículos:</strong></p>
+                <ul>${itemsListHtml}</ul>
+                <p><strong>Total:</strong> $${total.toLocaleString("es-AR")}</p>
+            </div>
+            <p>Nos pondremos en contacto cuando tu pedido esté listo para retiro o despacho.</p>
+        `;
+        if (userEmail) {
+            await sendEmail(userEmail, subject, html);
+        }
+
+        // 5. Send Notification Email to Admin
+        const adminEmail = process.env.EMAIL_USER;
+        if (adminEmail) {
+            const adminSubject = `🛒 Nuevo Pedido #${orderId.slice(0, 8)} - $${total.toLocaleString("es-AR")}`;
+            const adminHtml = `
+                <h2>¡Nuevo Pedido Recibido en la Tienda!</h2>
+                <p>Se ha generado una nueva orden online que aguarda gestión.</p>
+                <div class="card">
+                    <p><strong>Cliente:</strong> ${userEmail || "Consumidor Final"}</p>
+                    <p><strong>Total del Pedido:</strong> $${total.toLocaleString("es-AR")}</p>
+                    <p><strong>Ganancia Estimada:</strong> $${Math.round(totalProfit).toLocaleString("es-AR")}</p>
+                    <p><strong>Detalle de Artículos:</strong></p>
+                    <ul>${itemsListHtml}</ul>
+                </div>
+                <a href="https://libreriarexy.vercel.app/admin/orders" class="button">
+                    Ver Pedidos en Panel Admin
+                </a>
+            `;
+            await sendEmail(adminEmail, adminSubject, adminHtml);
+        }
 
         revalidatePath("/admin/orders");
         revalidatePath("/"); // Stock update

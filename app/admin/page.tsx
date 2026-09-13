@@ -1,6 +1,10 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, ShoppingBag, AlertCircle } from "lucide-react";
+import { Users, ShoppingBag, AlertCircle, ShoppingCart, ArrowUpRight, TrendingUp, Clock } from "lucide-react";
 import { db } from "@/lib/db";
+import Link from "next/link";
+import { EmailTestButton } from "@/components/admin/email-test-button";
+
+export const dynamic = 'force-dynamic';
 
 export default async function AdminDashboard() {
     const [users, orders, products] = await Promise.all([
@@ -15,67 +19,156 @@ export default async function AdminDashboard() {
         .filter(o => o.status !== 'CANCELLED')
         .reduce((acc, current) => acc + (current.profit || 0), 0);
 
+    const pendingUsers = users.filter(u => !u.approved || u.role === 'PENDING').length;
+
+    // Últimos 5 pedidos
+    const recentOrders = [...orders]
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .slice(0, 5);
+
     return (
-        <div className="space-y-6">
-            <h2 className="text-3xl font-black text-[#122241] uppercase tracking-tighter">Panel de Control</h2>
-
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-                <Card className="rounded-[2.5rem] border-none shadow-xl bg-white overflow-hidden relative group">
-                    <div className="absolute top-0 right-0 w-24 h-24 bg-red-500/5 rounded-full blur-2xl -mr-12 -mt-12 group-hover:bg-red-500/10 transition-colors"></div>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-[10px] font-black uppercase tracking-[0.2em] text-[#122241]">Pedidos Pendientes</CardTitle>
-                        <AlertCircle className="h-4 w-4 text-red-500" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-4xl font-black text-[#122241]">{pendingOrders}</div>
-                        <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-1">
-                            Aguardando gestión
-                        </p>
-                    </CardContent>
-                </Card>
-
-                <Card className="rounded-[2.5rem] border-none shadow-xl bg-white overflow-hidden relative group">
-                    <div className="absolute top-0 right-0 w-24 h-24 bg-[#facc15]/5 rounded-full blur-2xl -mr-12 -mt-12 group-hover:bg-[#facc15]/10 transition-colors"></div>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-[10px] font-black uppercase tracking-[0.2em] text-[#122241]">Ganancia Estimada</CardTitle>
-                        <div className="h-8 w-8 rounded-full bg-green-500/10 flex items-center justify-center text-green-600 font-bold text-xs">$</div>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-3xl font-black text-green-600">${totalProfit.toLocaleString("es-AR")}</div>
-                        <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-1">
-                            Margen neto acumulado
-                        </p>
-                    </CardContent>
-                </Card>
-
-                <Card className="rounded-[2.5rem] border-none shadow-xl bg-white overflow-hidden relative group">
-                    <div className="absolute top-0 right-0 w-24 h-24 bg-zinc-500/5 rounded-full blur-2xl -mr-12 -mt-12 group-hover:bg-zinc-500/10 transition-colors"></div>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-[10px] font-black uppercase tracking-[0.2em] text-[#122241]">Usuarios Registrados</CardTitle>
-                        <Users className="h-4 w-4 text-[#122241]" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-4xl font-black text-[#122241]">{users.length}</div>
-                        <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-1">
-                            Clientes en plataforma
-                        </p>
-                    </CardContent>
-                </Card>
-
-                <Card className="rounded-[2.5rem] border-none shadow-xl bg-white overflow-hidden relative group">
-                    <div className="absolute top-0 right-0 w-24 h-24 bg-orange-500/5 rounded-full blur-2xl -mr-12 -mt-12 group-hover:bg-orange-500/10 transition-colors"></div>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-[10px] font-black uppercase tracking-[0.2em] text-[#122241]">Sin Stock</CardTitle>
-                        <ShoppingBag className="h-4 w-4 text-orange-500" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-4xl font-black text-[#122241]">{outOfStock}</div>
-                        <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-1">
-                            Reposición urgente
-                        </p>
-                    </CardContent>
-                </Card>
+        <div className="space-y-8">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 className="text-3xl font-black text-[#122241] uppercase tracking-tighter">Panel de Control</h2>
+                    <p className="text-xs text-zinc-500 mt-0.5">Métricas en tiempo real sincronizadas con Google Sheets.</p>
+                </div>
+                <div className="flex items-center gap-3">
+                    <EmailTestButton />
+                </div>
             </div>
+
+            {/* Tarjetas de Métricas Clickables */}
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+                {/* 1. Pedidos Pendientes */}
+                <Link href="/admin/orders" className="block group">
+                    <Card className="rounded-[2.5rem] border-none shadow-xl bg-white overflow-hidden relative transition-all duration-300 group-hover:-translate-y-1.5 group-hover:shadow-2xl cursor-pointer">
+                        <div className="absolute top-0 right-0 w-24 h-24 bg-red-500/5 rounded-full blur-2xl -mr-12 -mt-12 group-hover:bg-red-500/15 transition-colors"></div>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-[10px] font-black uppercase tracking-[0.2em] text-[#122241] flex items-center gap-1.5">
+                                Pedidos Pendientes
+                                <ArrowUpRight className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity text-red-500" />
+                            </CardTitle>
+                            <AlertCircle className="h-4 w-4 text-red-500" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-4xl font-black text-[#122241]">{pendingOrders}</div>
+                            <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-1 group-hover:text-red-600 transition-colors">
+                                {pendingOrders === 1 ? "1 pedido aguardando gestión" : `${pendingOrders} aguardando gestión`} →
+                            </p>
+                        </CardContent>
+                    </Card>
+                </Link>
+
+                {/* 2. Ganancia Estimada */}
+                <Link href="/admin/orders" className="block group">
+                    <Card className="rounded-[2.5rem] border-none shadow-xl bg-white overflow-hidden relative transition-all duration-300 group-hover:-translate-y-1.5 group-hover:shadow-2xl cursor-pointer">
+                        <div className="absolute top-0 right-0 w-24 h-24 bg-[#facc15]/5 rounded-full blur-2xl -mr-12 -mt-12 group-hover:bg-[#facc15]/15 transition-colors"></div>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-[10px] font-black uppercase tracking-[0.2em] text-[#122241] flex items-center gap-1.5">
+                                Ganancia Estimada
+                                <ArrowUpRight className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity text-green-600" />
+                            </CardTitle>
+                            <div className="h-8 w-8 rounded-full bg-green-500/10 flex items-center justify-center text-green-600 font-bold text-xs">$</div>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-3xl font-black text-green-600">${Math.round(totalProfit).toLocaleString("es-AR")}</div>
+                            <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-1">
+                                Margen neto acumulado
+                            </p>
+                        </CardContent>
+                    </Card>
+                </Link>
+
+                {/* 3. Usuarios Registrados */}
+                <Link href="/admin/users" className="block group">
+                    <Card className="rounded-[2.5rem] border-none shadow-xl bg-white overflow-hidden relative transition-all duration-300 group-hover:-translate-y-1.5 group-hover:shadow-2xl cursor-pointer">
+                        <div className="absolute top-0 right-0 w-24 h-24 bg-zinc-500/5 rounded-full blur-2xl -mr-12 -mt-12 group-hover:bg-zinc-500/15 transition-colors"></div>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-[10px] font-black uppercase tracking-[0.2em] text-[#122241] flex items-center gap-1.5">
+                                Usuarios Registrados
+                                <ArrowUpRight className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity text-[#122241]" />
+                            </CardTitle>
+                            <Users className="h-4 w-4 text-[#122241]" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-4xl font-black text-[#122241]">{users.length}</div>
+                            <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-1 flex items-center gap-1">
+                                {pendingUsers > 0 ? (
+                                    <span className="text-red-500 font-black">({pendingUsers} pendientes de alta) →</span>
+                                ) : (
+                                    "Clientes en plataforma →"
+                                )}
+                            </p>
+                        </CardContent>
+                    </Card>
+                </Link>
+
+                {/* 4. Sin Stock */}
+                <Link href="/catalog" className="block group">
+                    <Card className="rounded-[2.5rem] border-none shadow-xl bg-white overflow-hidden relative transition-all duration-300 group-hover:-translate-y-1.5 group-hover:shadow-2xl cursor-pointer">
+                        <div className="absolute top-0 right-0 w-24 h-24 bg-orange-500/5 rounded-full blur-2xl -mr-12 -mt-12 group-hover:bg-orange-500/15 transition-colors"></div>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-[10px] font-black uppercase tracking-[0.2em] text-[#122241] flex items-center gap-1.5">
+                                Sin Stock
+                                <ArrowUpRight className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity text-orange-500" />
+                            </CardTitle>
+                            <ShoppingBag className="h-4 w-4 text-orange-500" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-4xl font-black text-[#122241]">{outOfStock}</div>
+                            <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-1 group-hover:text-orange-600 transition-colors">
+                                Reposición urgente →
+                            </p>
+                        </CardContent>
+                    </Card>
+                </Link>
+            </div>
+
+            {/* Actividad Reciente: Últimos Pedidos */}
+            <Card className="rounded-3xl border-zinc-200 shadow-xl bg-white overflow-hidden">
+                <CardHeader className="bg-zinc-50/50 border-b border-zinc-100 p-6 flex flex-row items-center justify-between">
+                    <div>
+                        <CardTitle className="text-lg font-black text-[#122241] uppercase tracking-tight flex items-center gap-2">
+                            <Clock className="h-5 w-5 text-[#facc15]" />
+                            Actividad Reciente: Últimos Pedidos
+                        </CardTitle>
+                    </div>
+                    <Link href="/admin/orders">
+                        <span className="text-xs font-bold text-[#122241] hover:underline flex items-center gap-1">
+                            Ver todos los pedidos <ArrowUpRight className="h-3.5 w-3.5" />
+                        </span>
+                    </Link>
+                </CardHeader>
+                <CardContent className="p-6">
+                    {recentOrders.length === 0 ? (
+                        <p className="text-sm text-zinc-400 text-center py-6">No hay pedidos recientes.</p>
+                    ) : (
+                        <div className="divide-y divide-zinc-100">
+                            {recentOrders.map((order) => (
+                                <div key={order.id} className="py-3 flex items-center justify-between gap-4">
+                                    <div>
+                                        <p className="font-bold text-sm text-[#122241]">Pedido #{order.id.slice(0, 8)}</p>
+                                        <p className="text-xs text-zinc-500">{order.userEmail} · {new Date(order.createdAt).toLocaleDateString("es-AR")}</p>
+                                    </div>
+                                    <div className="flex items-center gap-3">
+                                        <span className={`px-2.5 py-1 rounded-full text-xs font-black uppercase tracking-wider ${
+                                            order.status === 'PENDING' ? 'bg-yellow-100 text-yellow-800' :
+                                            order.status === 'PREPARED' ? 'bg-blue-100 text-blue-800' :
+                                            order.status === 'DELIVERED' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                                        }`}>
+                                            {order.status}
+                                        </span>
+                                        <span className="font-black text-sm text-[#122241]">
+                                            ${Math.round(order.total).toLocaleString("es-AR")}
+                                        </span>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
         </div>
     );
 }

@@ -9,11 +9,13 @@ import Image from "next/image";
 export const dynamic = 'force-dynamic';
 
 export default async function Home() {
+  const banners = await db.getBanners();
+
   return (
     <div className="min-h-screen bg-white">
       <SiteHeader />
 
-      <BannerCarousel />
+      <BannerCarousel initialBanners={banners} />
 
       <main className="container pb-12 md:pb-20 space-y-12 md:space-y-20">
         {/* Presentation Text Section */}

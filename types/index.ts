@@ -49,11 +49,26 @@ export interface Order {
     updatedAt: string;
 }
 
+export interface Banner {
+    id: string;
+    imageUrl: string;
+    title?: string;
+    description?: string;
+    link?: string;
+    buttonText?: string;
+    active: boolean;
+    order?: number;
+    createdAt?: string;
+}
+
 export interface DatabaseAdapter {
     // Products
     getProducts(): Promise<Product[]>;
     getProduct(id: string): Promise<Product | null>;
     updateStock(productId: string, delta: number): Promise<boolean>;
+    createProduct(product: Product): Promise<void>;
+    updateProduct(product: Product): Promise<void>;
+    deleteProduct(id: string): Promise<void>;
 
     // Users
     getUsers(): Promise<User[]>;
@@ -68,4 +83,9 @@ export interface DatabaseAdapter {
     getOrdersByUser(userId: string): Promise<Order[]>;
     createOrder(order: Order): Promise<string>; // Returns ID
     updateOrderStatus(orderId: string, status: Order['status']): Promise<void>;
+
+    // Banners
+    getBanners(): Promise<Banner[]>;
+    saveBanner(banner: Banner): Promise<void>;
+    deleteBanner(id: string): Promise<void>;
 }

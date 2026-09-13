@@ -37,20 +37,36 @@ export async function registerUser(formData: FormData) {
 
     await db.createUser(newUser);
 
-    // Send Welcome Email
+    // Send Welcome Email to Customer
     const subject = "Registro Recibido - Librería Rexy";
     const html = `
-        <div style="font-family: sans-serif; color: #122241; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #f1f1f1; rounded: 20px;">
-            <h1 style="color: #122241; border-bottom: 2px solid #facc15; padding-bottom: 10px;">Hola ${name},</h1>
-            <p style="font-size: 16px; line-height: 1.6;">Te has registrado en la pagina web <strong>Librería Rexy</strong>.</p>
-            <p style="font-size: 16px; line-height: 1.6;">Espere hasta que el administrador del sitio apruebe su registro. Se le notificará una vez que se haya aprobado.</p>
-            <p style="font-size: 16px; line-height: 1.6; font-weight: bold; margin-top: 30px;">¡Gracias!</p>
-            <div style="margin-top: 40px; border-top: 1px solid #f1f1f1; padding-top: 20px; font-size: 12px; color: #999; text-align: center;">
-                Este es un mensaje automático, por favor no responda a este correo.
-            </div>
-        </div>
+        <h2>Hola ${name},</h2>
+        <p>Te has registrado con éxito en la plataforma de <strong>Librería Rexy</strong>.</p>
+        <p>Tu cuenta se encuentra en revisión. En breve el administrador la habilitará para que puedas ver los precios mayoristas y realizar pedidos.</p>
+        <p>Te notificaremos por correo en cuanto esté aprobada.</p>
     `;
     await sendEmail(email, subject, html);
+
+    // Send Notification Email to Admin
+    const adminEmail = process.env.EMAIL_USER;
+    if (adminEmail) {
+        const adminSubject = `🔔 Nuevo Usuario Registrado: ${name} (Aguardando Alta)`;
+        const adminHtml = `
+            <h2>¡Nuevo usuario registrado en la web!</h2>
+            <p>Un nuevo cliente completó el formulario de registro y está <strong>aguardando tu aprobación</strong> para poder operar.</p>
+            <div class="card">
+                <p><strong>Nombre:</strong> ${name}</p>
+                <p><strong>Email:</strong> ${email}</p>
+                <p><strong>Teléfono:</strong> ${phone}</p>
+                <p><strong>Dirección:</strong> ${address}</p>
+                <p><strong>Fecha:</strong> ${new Date().toLocaleString("es-AR")}</p>
+            </div>
+            <a href="https://libreriarexy.vercel.app/admin/users" class="button">
+                Ir a Habilitar Usuario
+            </a>
+        `;
+        await sendEmail(adminEmail, adminSubject, adminHtml);
+    }
 
     return { success: true };
 }

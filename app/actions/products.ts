@@ -1,0 +1,143 @@
+"use server";
+
+import { db } from "@/lib/db";
+import { Product } from "@/types";
+import { revalidatePath } from "next/cache";
+
+export async function createProductAction(formData: FormData) {
+    try {
+        const name = (formData.get("name") as string)?.trim();
+        const category = (formData.get("category") as string)?.trim() || "General";
+        const price = parseFloat(formData.get("price") as string) || 0;
+        const cost = parseFloat(formData.get("cost") as string) || 0;
+        const stock = parseInt(formData.get("stock") as string) || 0;
+        const imageUrl = (formData.get("imageUrl") as string)?.trim() || "";
+        const description = (formData.get("description") as string)?.trim() || "";
+
+        if (!name) {
+            return { success: false, error: "El nombre del producto es obligatorio." };
+        }
+
+        const newProduct: Product = {
+            id: crypto.randomUUID(),
+            name,
+            category,
+            price,
+            cost,
+            stock,
+            imageUrl,
+            description,
+            active: true
+        };
+
+        await db.createProduct(newProduct);
+
+        revalidatePath("/admin/productos");
+        revalidatePath("/admin/facturero");
+        revalidatePath("/catalog");
+        revalidatePath("/");
+
+        return { success: true };
+    } catch (error: any) {
+        console.error("Error creating product:", error);
+        return { success: false, error: error.message || "Error al crear el producto." };
+    }
+}
+
+export async function updateProductAction(id: string, formData: FormData) {
+    try {
+        const name = (formData.get("name") as string)?.trim();
+        const category = (formData.get("category") as string)?.trim() || "General";
+        const price = parseFloat(formData.get("price") as string) || 0;
+        const cost = parseFloat(formData.get("cost") as string) || 0;
+        const stock = parseInt(formData.get("stock") as string) || 0;
+        const imageUrl = (formData.get("imageUrl") as string)?.trim() || "";
+        const description = (formData.get("description") as string)?.trim() || "";
+        const active = formData.get("active") === "true";
+
+        if (!name) {
+            return { success: false, error: "El nombre del producto es obligatorio." };
+        }
+
+        const updatedProduct: Product = {
+            id,
+            name,
+            category,
+            price,
+            cost,
+            stock,
+            imageUrl,
+            description,
+            active
+        };
+
+        await db.updateProduct(updatedProduct);
+
+        revalidatePath("/admin/productos");
+        revalidatePath("/admin/facturero");
+        revalidatePath("/catalog");
+        revalidatePath("/");
+
+        return { success: true };
+    } catch (error: any) {
+        console.error("Error updating product:", error);
+        return { success: false, error: error.message || "Error al actualizar el producto." };
+    }
+}
+
+export async function quickUpdateStockAction(id: string, delta: number) {
+    try {
+        const ok = await db.updateStock(id, delta);
+        if (!ok) {
+            return { success: false, error: "No se pudo actualizar el stock." };
+        }
+
+        revalidatePath("/admin/productos");
+        revalidatePath("/admin/facturero");
+        revalidatePath("/catalog");
+        revalidatePath("/");
+
+        return { success: true };
+    } catch (error: any) {
+        console.error("Error updating stock:", error);
+        return { success: false, error: error.message || "Error al modificar stock." };
+    }
+}
+
+export async function toggleProductActiveAction(id: string, active: boolean) {
+    try {
+        const product = await db.getProduct(id);
+        if (!product) return { success: false, error: "Producto no encontrado." };
+
+        await db.updateProduct({
+            ...product,
+            active
+        });
+
+        revalidatePath("/admin/productos");
+        revalidatePath("/admin/facturero");
+        revalidatePath("/catalog");
+        revalidatePath("/");
+
+        return { success: true };
+    } catch (error: any) {
+        console.error("Error toggling product active:", error);
+        return { success: false, error: error.message || "Error al cambiar estado." };
+    }
+}
+
+export async function deleteProductAction(id: string) {
+    try {
+        await db.deleteProduct(id);
+
+        revalidatePath("/admin/productos");
+        revalidatePath("/admin/facturero");
+        revalidatePath("/catalog");
+        revalidatePath("/");
+
+        return { success: true };
+    } catch (error: any) {
+        console.error("Error deleting product:", error);
+        return { success: false, error: error.message || "Error al eliminar producto." };
+    }
+}

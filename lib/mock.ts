@@ -1,4 +1,4 @@
-import { DatabaseAdapter, Order, Product, User } from "@/types";
+import { DatabaseAdapter, Order, Product, User, Banner } from "@/types";
 
 // Initial Mock Data
 let PRODUCTS: Product[] = [
@@ -73,6 +73,30 @@ let USERS: User[] = [
 ];
 
 let ORDERS: Order[] = [];
+let BANNERS: Banner[] = [
+    {
+        id: "b1",
+        imageUrl: "/images/banners/banner_redes.png",
+        title: "Rexy en Instagram",
+        description: "Seguinos para enterarte de ingresos, sorteos y tips escolares.",
+        buttonText: "Visitar Instagram",
+        link: "https://www.instagram.com/rexy.libreria/",
+        active: true,
+        order: 1,
+        createdAt: new Date().toISOString()
+    },
+    {
+        id: "b2",
+        imageUrl: "/images/banners/banner_escolar.png",
+        title: "Listas Escolares 2026",
+        description: "Traenos tu lista y llevate todo con un 15% de descuento. ¡Ahorrá tiempo y dinero!",
+        buttonText: "Ver Promociones",
+        link: "/catalog",
+        active: true,
+        order: 2,
+        createdAt: new Date().toISOString()
+    }
+];
 
 // Helper to simulate delay
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -100,6 +124,24 @@ export const mockDb: DatabaseAdapter = {
 
         product.stock += delta;
         return true;
+    },
+
+    async createProduct(product: Product) {
+        await delay(100);
+        PRODUCTS.unshift(product);
+    },
+
+    async updateProduct(product: Product) {
+        await delay(100);
+        const index = PRODUCTS.findIndex(p => p.id === product.id);
+        if (index !== -1) {
+            PRODUCTS[index] = { ...product };
+        }
+    },
+
+    async deleteProduct(id: string) {
+        await delay(100);
+        PRODUCTS = PRODUCTS.filter(p => p.id !== id);
     },
 
     async getUsers() {
@@ -167,5 +209,25 @@ export const mockDb: DatabaseAdapter = {
             order.status = status;
             order.updatedAt = new Date().toISOString();
         }
+    },
+
+    async getBanners() {
+        await delay(50);
+        return [...BANNERS].sort((a, b) => (a.order || 0) - (b.order || 0));
+    },
+
+    async saveBanner(banner: Banner) {
+        await delay(100);
+        const index = BANNERS.findIndex(b => b.id === banner.id);
+        if (index !== -1) {
+            BANNERS[index] = { ...banner };
+        } else {
+            BANNERS.push(banner);
+        }
+    },
+
+    async deleteBanner(id: string) {
+        await delay(100);
+        BANNERS = BANNERS.filter(b => b.id !== id);
     }
 };

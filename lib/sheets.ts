@@ -1,5 +1,30 @@
-import { DatabaseAdapter, Product, User, Order } from "@/types";
+import { DatabaseAdapter, Product, User, Order, Banner } from "@/types";
 import { google } from "googleapis";
+
+const DEFAULT_BANNERS: Banner[] = [
+    {
+        id: "b1",
+        imageUrl: "/images/banners/banner_redes.png",
+        title: "Rexy en Instagram",
+        description: "Seguinos para enterarte de ingresos, sorteos y tips escolares.",
+        buttonText: "Visitar Instagram",
+        link: "https://www.instagram.com/rexy.libreria/",
+        active: true,
+        order: 1,
+        createdAt: new Date().toISOString()
+    },
+    {
+        id: "b2",
+        imageUrl: "/images/banners/banner_escolar.png",
+        title: "Listas Escolares 2026",
+        description: "Traenos tu lista y llevate todo con un 15% de descuento. ¡Ahorrá tiempo y dinero!",
+        buttonText: "Ver Promociones",
+        link: "/catalog",
+        active: true,
+        order: 2,
+        createdAt: new Date().toISOString()
+    }
+];
 
 // Configuración de columnas esperada en Google Sheets
 // Hoja: 'Productos'
@@ -127,6 +152,99 @@ export const googleSheetsDb: DatabaseAdapter = {
         } catch (error) {
             console.error("Error updating stock in Sheets:", error);
             return false;
+        }
+    },
+
+    async createProduct(product: Product) {
+        try {
+            const auth = getAuth();
+            const sheets = google.sheets({ version: 'v4', auth });
+            const spreadsheetId = process.env.GOOGLE_SHEETS_ID;
+
+            const allImages = [product.imageUrl, ...(product.images || [])].filter(Boolean).join(", ");
+            const row = [
+                product.id || crypto.randomUUID(),
+                product.name || "Sin Nombre",
+                product.description || "",
+                product.price ?? 0,
+                product.stock ?? 0,
+                product.category || "General",
+                allImages,
+                product.active ? "TRUE" : "FALSE",
+                product.details || "",
+                product.cost ?? 0
+            ];
+
+            await sheets.spreadsheets.values.append({
+                spreadsheetId,
+                range: 'Productos!A:J',
+                valueInputOption: 'USER_ENTERED',
+                requestBody: { values: [row] }
+            });
+        } catch (error) {
+            console.error("Error creating product in Sheets:", error);
+            throw error;
+        }
+    },
+
+    async updateProduct(product: Product) {
+        try {
+            const products = await this.getProducts();
+            const index = products.findIndex(p => p.id === product.id);
+            if (index === -1) return;
+
+            const rowNumber = index + 2;
+            const auth = getAuth();
+            const sheets = google.sheets({ version: 'v4', auth });
+            const spreadsheetId = process.env.GOOGLE_SHEETS_ID;
+
+            const allImages = [product.imageUrl, ...(product.images || [])].filter(Boolean).join(", ");
+            const row = [
+                product.id,
+                product.name || "Sin Nombre",
+                product.description || "",
+                product.price ?? 0,
+                product.stock ?? 0,
+                product.category || "General",
+                allImages,
+                product.active ? "TRUE" : "FALSE",
+                product.details || "",
+                product.cost ?? 0
+            ];
+
+            await sheets.spreadsheets.values.update({
+                spreadsheetId,
+                range: `Productos!A${rowNumber}:J${rowNumber}`,
+                valueInputOption: 'USER_ENTERED',
+                requestBody: { values: [row] }
+            });
+        } catch (error) {
+            console.error("Error updating product in Sheets:", error);
+            throw error;
+        }
+    },
+
+    async deleteProduct(id: string) {
+        try {
+            const products = await this.getProducts();
+            const index = products.findIndex(p => p.id === id);
+            if (index === -1) return;
+
+            const rowNumber = index + 2;
+            const auth = getAuth();
+            const sheets = google.sheets({ version: 'v4', auth });
+            const spreadsheetId = process.env.GOOGLE_SHEETS_ID;
+
+            // Desactivar el producto (Activo = FALSE)
+            await sheets.spreadsheets.values.update({
+                spreadsheetId,
+                range: `Productos!H${rowNumber}`,
+                valueInputOption: 'USER_ENTERED',
+                requestBody: { values: [["FALSE"]] }
+            });
+        } catch (error) {
+            console.error("Error deleting product in Sheets:", error);
+            throw error;
         }
     },
 
@@ -403,6 +521,151 @@ export const googleSheetsDb: DatabaseAdapter = {
             });
         } catch (error) {
             console.error("Error updating order status in Sheets:", error);
+        }
+    },
+
+    // --- Banners ---
+    // Hoja: 'Banners'
+    // A: ID, B: Imagen URL, C: Título, D: Descripción, E: Link, F: Texto Botón, G: Activo, H: Orden, I: Fecha
+    async getBanners() {
+        try {
+            const auth = getAuth();
+            const sheets = google.sheets({ version: 'v4', auth });
+            const spreadsheetId = process.env.GOOGLE_SHEETS_ID;
+            const range = 'Banners!A2:I';
+
+            let response;
+            try {
+                response = await sheets.spreadsheets.values.get({ spreadsheetId, range });
+            } catch (sheetErr: any) {
+                // Si la hoja no existe, intentamos inicializarla con los valores por defecto
+                console.log("Hoja Banners no encontrada, intentando crearla...");
+                try {
+                    await sheets.spreadsheets.batchUpdate({
+                        spreadsheetId,
+                        requestBody: {
+                            requests: [{ addSheet: { properties: { title: 'Banners' } } }]
+                        }
+                    });
+                    const headers = ['ID', 'Imagen URL', 'Título', 'Descripción', 'Link', 'Texto Botón', 'Activo', 'Orden', 'Fecha'];
+                    const defaultRows = DEFAULT_BANNERS.map(b => [
+                        b.id, b.imageUrl, b.title || '', b.description || '', b.link || '', b.buttonText || '', b.active ? 'TRUE' : 'FALSE', b.order || 0, b.createdAt || ''
+                    ]);
+                    await sheets.spreadsheets.values.update({
+                        spreadsheetId,
+                        range: 'Banners!A1:I',
+                        valueInputOption: 'USER_ENTERED',
+                        requestBody: { values: [headers, ...defaultRows] }
+                    });
+                } catch (createErr) {
+                    console.warn("No se pudo crear automáticamente la hoja Banners:", createErr);
+                }
+                return [...DEFAULT_BANNERS];
+            }
+
+            const rows = response.data.values;
+            if (!rows || rows.length === 0) return [...DEFAULT_BANNERS];
+
+            const banners = rows.map((row) => ({
+                id: (row[0] || crypto.randomUUID()).toString().trim(),
+                imageUrl: (row[1] || '').toString().trim(),
+                title: (row[2] || '').toString(),
+                description: (row[3] || '').toString(),
+                link: (row[4] || '').toString().trim(),
+                buttonText: (row[5] || '').toString().trim(),
+                active: (row[6] || 'TRUE').toString().trim().toUpperCase() === 'TRUE',
+                order: parseInt(row[7]) || 0,
+                createdAt: (row[8] || new Date().toISOString()).toString()
+            })).filter(b => Boolean(b.imageUrl));
+
+            return banners.length > 0 ? banners.sort((a, b) => (a.order || 0) - (b.order || 0)) : [...DEFAULT_BANNERS];
+        } catch (error) {
+            console.error("Error fetching banners from Sheets, using defaults:", error);
+            return [...DEFAULT_BANNERS];
+        }
+    },
+
+    async saveBanner(banner: Banner) {
+        try {
+            const auth = getAuth();
+            const sheets = google.sheets({ version: 'v4', auth });
+            const spreadsheetId = process.env.GOOGLE_SHEETS_ID;
+
+            const current = await this.getBanners();
+            const index = current.findIndex(b => b.id === banner.id);
+
+            const row = [
+                banner.id || crypto.randomUUID(),
+                banner.imageUrl || '',
+                banner.title || '',
+                banner.description || '',
+                banner.link || '',
+                banner.buttonText || '',
+                banner.active ? 'TRUE' : 'FALSE',
+                banner.order ?? 0,
+                banner.createdAt || new Date().toISOString()
+            ];
+
+            if (index !== -1) {
+                const rowNumber = index + 2;
+                await sheets.spreadsheets.values.update({
+                    spreadsheetId,
+                    range: `Banners!A${rowNumber}:I${rowNumber}`,
+                    valueInputOption: 'USER_ENTERED',
+                    requestBody: { values: [row] }
+                });
+            } else {
+                await sheets.spreadsheets.values.append({
+                    spreadsheetId,
+                    range: 'Banners!A:I',
+                    valueInputOption: 'USER_ENTERED',
+                    requestBody: { values: [row] }
+                });
+            }
+        } catch (error) {
+            console.error("Error saving banner to Sheets:", error);
+            throw error;
+        }
+    },
+
+    async deleteBanner(id: string) {
+        try {
+            const auth = getAuth();
+            const sheets = google.sheets({ version: 'v4', auth });
+            const spreadsheetId = process.env.GOOGLE_SHEETS_ID;
+
+            const current = await this.getBanners();
+            const filtered = current.filter(b => b.id !== id);
+
+            // Limpiar datos existentes
+            await sheets.spreadsheets.values.clear({
+                spreadsheetId,
+                range: 'Banners!A2:I'
+            });
+
+            if (filtered.length > 0) {
+                const newRows = filtered.map((b, idx) => [
+                    b.id,
+                    b.imageUrl,
+                    b.title || '',
+                    b.description || '',
+                    b.link || '',
+                    b.buttonText || '',
+                    b.active ? 'TRUE' : 'FALSE',
+                    idx + 1,
+                    b.createdAt || new Date().toISOString()
+                ]);
+
+                await sheets.spreadsheets.values.update({
+                    spreadsheetId,
+                    range: 'Banners!A2:I',
+                    valueInputOption: 'USER_ENTERED',
+                    requestBody: { values: newRows }
+                });
+            }
+        } catch (error) {
+            console.error("Error deleting banner in Sheets:", error);
+            throw error;
         }
     }
 };
