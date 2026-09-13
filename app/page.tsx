@@ -1,9 +1,10 @@
 import { db } from "@/lib/db";
 import { SiteHeader } from "@/components/site-header";
 import { BannerCarousel } from "@/components/banner-carousel";
-import { Sparkles, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
+import Image from "next/image";
 
 export const dynamic = 'force-dynamic';
 
@@ -22,8 +23,13 @@ export default async function Home() {
 
           <div className="max-w-4xl mx-auto space-y-10 relative z-10">
             <div className="flex items-center gap-4">
-              <div className="h-12 w-12 rounded-2xl bg-[#122241] flex items-center justify-center text-[#facc15] rotate-3 shadow-lg">
-                <Sparkles className="h-6 w-6" />
+              <div className="relative h-14 w-14 md:h-16 md:w-16 rounded-2xl overflow-hidden shadow-lg flex-shrink-0 bg-[#122241]">
+                <Image
+                  src="/logo.jpg"
+                  alt="Logo Librería Rexy"
+                  fill
+                  className="object-cover"
+                />
               </div>
               <h1 className="text-3xl md:text-5xl font-black text-[#122241] tracking-tight">
                 Hola, somos <span className="text-[#facc15] [text-shadow:_-1px_-1px_0_#122241,1px_-1px_0_#122241,-1px_1px_0_#122241,1px_1px_0_#122241]">Librería Rexy</span>
