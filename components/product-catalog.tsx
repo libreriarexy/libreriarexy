@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import { Product } from "@/types";
 import { ProductCard } from "@/components/product-card";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,7 @@ interface ProductCatalogProps {
 }
 
 export function ProductCatalog({ initialProducts }: ProductCatalogProps) {
+    const searchParams = useSearchParams();
     const [search, setSearch] = useState("");
     const [selectedCategory, setSelectedCategory] = useState("Todas");
     const [minPrice, setMinPrice] = useState("");
@@ -20,9 +22,23 @@ export function ProductCatalog({ initialProducts }: ProductCatalogProps) {
 
     // Extract unique categories
     const categories = useMemo(() => {
-        const cats = initialProducts.map(p => p.category);
+        const cats = initialProducts.map(p => p.category).filter(Boolean);
         return ["Todas", ...Array.from(new Set(cats))];
     }, [initialProducts]);
+
+    // Sync with URL query parameters
+    useEffect(() => {
+        const categoryParam = searchParams.get("category");
+        const searchParam = searchParams.get("search");
+
+        if (categoryParam) {
+            const matched = categories.find(c => c.toLowerCase() === categoryParam.toLowerCase());
+            setSelectedCategory(matched || categoryParam);
+        }
+        if (searchParam) {
+            setSearch(searchParam);
+        }
+    }, [searchParams, categories]);
 
     // Filter and Sort Logic
     const filteredProducts = useMemo(() => {

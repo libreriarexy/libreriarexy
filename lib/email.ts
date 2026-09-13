@@ -50,13 +50,13 @@ function getEmailWrapper(content: string) {
 }
 
 export async function sendEmail(to: string, subject: string, htmlContent: string) {
-    // Si no hay credenciales, usamos mock para no romper el flujo
+    // Si no hay credenciales, informamos el error en lugar de simular éxito falso
     if (!process.env.EMAIL_USER || !process.env.EMAIL_PASSWORD) {
-        console.log("--- MOCK EMAIL ---");
-        console.log(`Para: ${to}`);
-        console.log(`Asunto: ${subject}`);
-        console.log(`Contenido: ${htmlContent}`);
-        return { success: true, message: "Mock email logged." };
+        console.warn("--- ALERTA: EMAIL_USER o EMAIL_PASSWORD no configurados ---");
+        return {
+            success: false,
+            error: "Faltan configurar EMAIL_USER y EMAIL_PASSWORD en las variables de entorno (.env.local o Vercel)."
+        };
     }
 
     try {

@@ -1,7 +1,8 @@
 import { db } from "@/lib/db";
 import { ProductCatalog } from "@/components/product-catalog";
 import { SiteHeader } from "@/components/site-header";
-import { Star } from "lucide-react";
+import { Star, Loader2 } from "lucide-react";
+import { Suspense } from "react";
 
 export const dynamic = 'force-dynamic';
 
@@ -26,7 +27,14 @@ export default async function CatalogPage() {
                         </div>
                         <p className="text-[#122241]/70 font-medium">Explorá todos nuestros productos y armá tu pedido.</p>
                     </div>
-                    <ProductCatalog initialProducts={activeProducts} />
+                    <Suspense fallback={
+                        <div className="flex flex-col items-center justify-center py-20 gap-3 text-[#122241]">
+                            <Loader2 className="h-8 w-8 animate-spin text-[#facc15]" />
+                            <p className="font-bold text-sm">Cargando catálogo...</p>
+                        </div>
+                    }>
+                        <ProductCatalog initialProducts={activeProducts} />
+                    </Suspense>
                 </section>
             </main>
 

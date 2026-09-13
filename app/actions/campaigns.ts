@@ -42,6 +42,7 @@ export async function sendMassEmailCampaignAction(
 
         let sentCount = 0;
         let errors = 0;
+        let lastError = "";
 
         for (const target of targets) {
             const personalHtml = `
@@ -60,10 +61,19 @@ export async function sendMassEmailCampaignAction(
                     sentCount++;
                 } else {
                     errors++;
+                    lastError = typeof res.error === "string" ? res.error : (res.error as any)?.message || "Error al conectar con el servidor de correo.";
                 }
-            } catch (e) {
+            } catch (e: any) {
                 errors++;
+                lastError = e?.message || "Error de conexión SMTP.";
             }
+        }
+
+        if (sentCount === 0) {
+            return {
+                success: false,
+                error: lastError || "No se pudo enviar ningún correo. Verificá tus credenciales de Gmail."
+            };
         }
 
         return {
