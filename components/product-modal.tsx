@@ -70,56 +70,53 @@ export function ProductModal({ product, isOpen, onClose, isApproved, session }: 
             />
 
             {/* Modal Content */}
-            <div className="relative bg-background w-full max-w-4xl max-h-[90vh] overflow-hidden rounded-2xl shadow-2xl flex flex-col md:flex-row animate-in fade-in zoom-in duration-300">
+            <div className="relative bg-white w-full max-w-4xl max-h-[92vh] md:h-[650px] overflow-hidden rounded-3xl shadow-2xl flex flex-col md:flex-row animate-in fade-in zoom-in duration-300 border border-zinc-100">
 
                 {/* Close Button */}
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    className="absolute top-4 right-4 z-10 rounded-full hover:bg-black/10"
+                <button
                     onClick={onClose}
+                    className="absolute top-4 right-4 z-30 rounded-full p-2 bg-white/90 hover:bg-zinc-100 text-zinc-600 hover:text-black shadow-md transition-all cursor-pointer"
+                    aria-label="Cerrar ventana"
                 >
-                    <X className="h-6 w-6" />
-                </Button>
+                    <X className="h-5 w-5" />
+                </button>
 
                 {/* Left Side: Images */}
-                <div className="flex-1 bg-zinc-50 relative flex flex-col items-center justify-center p-4 min-h-[300px] md:min-h-[500px]">
-                    <div className="relative w-full h-full flex items-center justify-center group">
+                <div className="md:w-1/2 bg-zinc-50 relative flex flex-col items-center justify-center p-6 shrink-0 md:shrink border-b md:border-b-0 md:border-r border-zinc-100 min-h-[240px] md:min-h-0">
+                    <div className="relative w-full h-[200px] md:h-full flex items-center justify-center group">
                         <img
                             src={allImages[activeImageIndex] || "https://placehold.co/600?text=No+Image"}
                             alt={product.name}
-                            className="max-w-full max-h-full object-contain rounded-lg transition-all duration-500"
+                            className="max-w-full max-h-full object-contain rounded-xl transition-all duration-500"
                         />
 
                         {allImages.length > 1 && (
                             <>
-                                <Button
-                                    variant="ghost" size="icon"
-                                    className="absolute left-2 top-1/2 -translate-y-1/2 bg-white/50 hover:bg-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                                <button
+                                    className="absolute left-2 top-1/2 -translate-y-1/2 p-2 bg-white/80 hover:bg-white text-zinc-700 rounded-full shadow-md opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                                     onClick={prevImage}
                                 >
-                                    <ChevronLeft className="h-6 w-6" />
-                                </Button>
-                                <Button
-                                    variant="ghost" size="icon"
-                                    className="absolute right-2 top-1/2 -translate-y-1/2 bg-white/50 hover:bg-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                                    <ChevronLeft className="h-5 w-5" />
+                                </button>
+                                <button
+                                    className="absolute right-2 top-1/2 -translate-y-1/2 p-2 bg-white/80 hover:bg-white text-zinc-700 rounded-full shadow-md opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                                     onClick={nextImage}
                                 >
-                                    <ChevronRight className="h-6 w-6" />
-                                </Button>
+                                    <ChevronRight className="h-5 w-5" />
+                                </button>
                             </>
                         )}
                     </div>
 
                     {/* Thumbnails */}
                     {allImages.length > 1 && (
-                        <div className="flex gap-2 mt-4 overflow-x-auto pb-2 w-full justify-center">
+                        <div className="flex gap-2 mt-4 overflow-x-auto pb-1 w-full justify-center">
                             {allImages.map((img, idx) => (
                                 <button
                                     key={idx}
                                     className={cn(
-                                        "w-16 h-16 rounded-md overflow-hidden border-2 transition-all flex-shrink-0",
-                                        activeImageIndex === idx ? "border-primary scale-110 shadow-md" : "border-transparent opacity-60 hover:opacity-100"
+                                        "w-14 h-14 rounded-lg overflow-hidden border-2 transition-all shrink-0 cursor-pointer",
+                                        activeImageIndex === idx ? "border-primary scale-105 shadow-md" : "border-transparent opacity-60 hover:opacity-100"
                                     )}
                                     onClick={() => setActiveImageIndex(idx)}
                                 >
@@ -130,59 +127,62 @@ export function ProductModal({ product, isOpen, onClose, isApproved, session }: 
                     )}
                 </div>
 
-                {/* Right Side: Info */}
-                <div className="flex-1 p-6 md:p-10 flex flex-col h-full bg-white">
-                    <div className="mb-2 flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-bold uppercase tracking-widest text-[#facc15] bg-[#122241] px-3 py-1 rounded-full">
-                            {product.category}
-                        </span>
-                        {product.tag && (
-                            <span className={cn(
-                                "text-xs font-black uppercase tracking-wider px-3 py-1 rounded-full shadow-xs flex items-center gap-1",
-                                product.tag.toLowerCase().includes("oferta") || product.tag.includes("%")
-                                    ? "bg-red-500 text-white"
-                                    : product.tag.toLowerCase().includes("nuevo")
-                                    ? "bg-emerald-500 text-white"
-                                    : product.tag.toLowerCase().includes("destacado") || product.tag.toLowerCase().includes("favorito")
-                                    ? "bg-[#122241] text-[#facc15] border border-[#facc15]/30"
-                                    : product.tag.toLowerCase().includes("liquid")
-                                    ? "bg-amber-600 text-white"
-                                    : "bg-zinc-800 text-white"
-                            )}>
-                                {product.tag.toLowerCase().includes("oferta") || product.tag.includes("%") ? "🔥" :
-                                 product.tag.toLowerCase().includes("nuevo") ? "✨" :
-                                 product.tag.toLowerCase().includes("destacado") ? "⭐" :
-                                 product.tag.toLowerCase().includes("liquid") ? "🏷️" : "🏷️"} {product.tag}
+                {/* Right Side: Info + Actions */}
+                <div className="md:w-1/2 flex flex-col h-full min-h-0 bg-white overflow-hidden">
+                    {/* Scrollable details container */}
+                    <div className="flex-1 overflow-y-auto p-6 md:p-8 space-y-4 min-h-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-bold uppercase tracking-widest text-[#facc15] bg-[#122241] px-3 py-1 rounded-full">
+                                {product.category}
                             </span>
-                        )}
-                    </div>
+                            {product.tag && (
+                                <span className={cn(
+                                    "text-xs font-black uppercase tracking-wider px-3 py-1 rounded-full shadow-xs flex items-center gap-1",
+                                    product.tag.toLowerCase().includes("oferta") || product.tag.includes("%")
+                                        ? "bg-red-500 text-white"
+                                        : product.tag.toLowerCase().includes("nuevo")
+                                        ? "bg-emerald-500 text-white"
+                                        : product.tag.toLowerCase().includes("destacado") || product.tag.toLowerCase().includes("favorito")
+                                        ? "bg-[#122241] text-[#facc15] border border-[#facc15]/30"
+                                        : product.tag.toLowerCase().includes("liquid")
+                                        ? "bg-amber-600 text-white"
+                                        : "bg-zinc-800 text-white"
+                                )}>
+                                    {product.tag.toLowerCase().includes("oferta") || product.tag.includes("%") ? "🔥" :
+                                     product.tag.toLowerCase().includes("nuevo") ? "✨" :
+                                     product.tag.toLowerCase().includes("destacado") ? "⭐" :
+                                     product.tag.toLowerCase().includes("liquid") ? "🏷️" : "🏷️"} {product.tag}
+                                </span>
+                            )}
+                        </div>
 
-                    <h2 className="text-2xl md:text-3xl font-extrabold text-[#122241] mb-4">
-                        {product.name}
-                    </h2>
+                        <h2 className="text-2xl md:text-3xl font-extrabold text-[#122241] leading-tight">
+                            {product.name}
+                        </h2>
 
-                    <div className="mb-6">
-                        {isApproved ? (
-                            <div className="text-4xl font-bold text-primary">
-                                {priceFormatter.format(product.price)}
-                            </div>
-                        ) : (
-                            <div className="bg-zinc-100 p-4 rounded-lg text-sm text-muted-foreground italic border-l-4 border-primary">
-                                {session ? "Tu cuenta aún no ha sido aprobada por un administrador para ver precios." : "Inicia sesión para ver precios y stock disponible."}
-                            </div>
-                        )}
-                    </div>
+                        <div>
+                            {isApproved ? (
+                                <div className="text-3xl md:text-4xl font-black text-primary">
+                                    {priceFormatter.format(product.price)}
+                                </div>
+                            ) : (
+                                <div className="bg-zinc-100 p-4 rounded-xl text-sm text-muted-foreground italic border-l-4 border-primary">
+                                    {session ? "Tu cuenta aún no ha sido aprobada por un administrador para ver precios." : "Inicia sesión para ver precios y stock disponible."}
+                                </div>
+                            )}
+                        </div>
 
-                    <div className="flex-1 overflow-y-auto mb-6 pr-2">
-                        <h4 className="font-bold text-sm text-zinc-400 uppercase tracking-widest mb-2">Descripción</h4>
-                        <p className="text-zinc-600 leading-relaxed whitespace-pre-wrap">
-                            {product.details || product.description || "Sin descripción disponible."}
-                        </p>
-                    </div>
+                        {/* Description */}
+                        <div>
+                            <h4 className="font-bold text-xs text-zinc-400 uppercase tracking-widest mb-1.5">Descripción</h4>
+                            <p className="text-zinc-600 leading-relaxed whitespace-pre-wrap text-sm md:text-base">
+                                {product.details || product.description || "Sin descripción disponible."}
+                            </p>
+                        </div>
 
-                    <div className="space-y-6 mt-auto">
-                        <div className="flex items-center justify-between text-sm py-2 border-y border-zinc-100">
-                            <span className="text-zinc-500 font-medium">Estado:</span>
+                        {/* Status */}
+                        <div className="flex items-center justify-between text-sm py-3 border-y border-zinc-100">
+                            <span className="text-zinc-500 font-semibold">Estado:</span>
                             <span className={cn(
                                 "font-black uppercase tracking-wider text-xs px-3 py-1 rounded-full",
                                 product.stock > 0 ? "text-green-700 bg-green-50 border border-green-200" : "text-red-700 bg-red-50 border border-red-200"
@@ -190,48 +190,52 @@ export function ProductModal({ product, isOpen, onClose, isApproved, session }: 
                                 {product.stock > 0 ? "Disponible" : "Sin Stock"}
                             </span>
                         </div>
+                    </div>
 
-                        {isApproved && product.stock > 0 && (
-                            <div className="flex flex-col gap-4">
-                                <div className="flex items-center gap-4">
-                                    <div className="flex items-center border-2 border-zinc-200 rounded-xl overflow-hidden h-12 bg-white shadow-xs">
-                                        <button
-                                            type="button"
-                                            className="px-4 hover:bg-zinc-100 text-[#122241] transition-colors disabled:opacity-30 h-full flex items-center justify-center cursor-pointer"
-                                            onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                                            disabled={quantity <= 1}
-                                            title="Restar 1"
-                                        >
-                                            <Minus className="h-4 w-4 text-[#122241]" />
-                                        </button>
-                                        <span className="w-12 text-center font-black text-lg text-[#122241] select-none">
-                                            {quantity}
-                                        </span>
-                                        <button
-                                            type="button"
-                                            className="px-4 hover:bg-zinc-100 text-[#122241] transition-colors disabled:opacity-30 h-full flex items-center justify-center cursor-pointer"
-                                            onClick={() => setQuantity(Math.min(product.stock, quantity + 1))}
-                                            disabled={quantity >= product.stock}
-                                            title="Sumar 1"
-                                        >
-                                            <Plus className="h-4 w-4 text-[#122241]" />
-                                        </button>
-                                    </div>
-                                    <p className="text-sm text-zinc-500 font-medium">
-                                        Subtotal: <span className="font-black text-[#122241] text-base">{priceFormatter.format(product.price * quantity)}</span>
+                    {/* Pinned Bottom Action Bar */}
+                    {isApproved && product.stock > 0 && (
+                        <div className="p-4 md:p-6 bg-zinc-50 border-t border-zinc-100 shrink-0 z-10">
+                            <div className="flex items-center justify-between gap-4 mb-3">
+                                <div className="flex items-center border-2 border-zinc-200 rounded-xl overflow-hidden h-11 bg-white shadow-xs">
+                                    <button
+                                        type="button"
+                                        className="px-3 hover:bg-zinc-100 text-[#122241] transition-colors disabled:opacity-30 h-full flex items-center justify-center cursor-pointer"
+                                        onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                                        disabled={quantity <= 1}
+                                        title="Restar 1"
+                                    >
+                                        <Minus className="h-4 w-4 text-[#122241]" />
+                                    </button>
+                                    <span className="w-10 text-center font-black text-base text-[#122241] select-none">
+                                        {quantity}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        className="px-3 hover:bg-zinc-100 text-[#122241] transition-colors disabled:opacity-30 h-full flex items-center justify-center cursor-pointer"
+                                        onClick={() => setQuantity(Math.min(product.stock, quantity + 1))}
+                                        disabled={quantity >= product.stock}
+                                        title="Sumar 1"
+                                    >
+                                        <Plus className="h-4 w-4 text-[#122241]" />
+                                    </button>
+                                </div>
+                                <div className="text-right">
+                                    <p className="text-xs text-zinc-500 font-medium">Subtotal</p>
+                                    <p className="font-black text-[#122241] text-lg leading-none">
+                                        {priceFormatter.format(product.price * quantity)}
                                     </p>
                                 </div>
-
-                                <Button
-                                    className="w-full h-14 text-lg font-black gap-2 shadow-lg bg-[#facc15] hover:bg-[#eab308] text-[#122241] border-none"
-                                    onClick={handleAddToCart}
-                                >
-                                    <ShoppingCart className="h-5 w-5" />
-                                    Agregar al Carrito
-                                </Button>
                             </div>
-                        )}
-                    </div>
+
+                            <Button
+                                className="w-full h-12 text-base font-black gap-2 shadow-md bg-[#facc15] hover:bg-[#eab308] text-[#122241] border-none rounded-xl"
+                                onClick={handleAddToCart}
+                            >
+                                <ShoppingCart className="h-5 w-5" />
+                                Agregar al Carrito
+                            </Button>
+                        </div>
+                    )}
                 </div>
             </div>
         </div>

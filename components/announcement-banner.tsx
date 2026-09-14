@@ -4,10 +4,11 @@ import { useState, useEffect } from "react";
 import { AlertCircle, X } from "lucide-react";
 
 export function AnnouncementBanner() {
+    const [mounted, setMounted] = useState(false);
     const [isVisible, setIsVisible] = useState(true);
 
-    // Use localStorage to remember if the user closed it (optional, but better UX)
     useEffect(() => {
+        setMounted(true);
         const closed = localStorage.getItem("announcement-closed");
         if (closed) {
             setIsVisible(false);
@@ -19,7 +20,7 @@ export function AnnouncementBanner() {
         localStorage.setItem("announcement-closed", "true");
     };
 
-    if (!isVisible) return null;
+    if (!mounted || !isVisible) return null;
 
     return (
         <div className="bg-[#facc15] text-[#122241] py-2 px-4 shadow-sm relative overflow-hidden group">
