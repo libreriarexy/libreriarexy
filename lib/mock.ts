@@ -12,6 +12,7 @@ let PRODUCTS: Product[] = [
         imageUrl: "https://placehold.co/400?text=Cuaderno+A4",
         active: true,
         cost: 2500,
+        tag: "Destacado",
     },
     {
         id: "p2",
@@ -23,6 +24,7 @@ let PRODUCTS: Product[] = [
         imageUrl: "https://placehold.co/400?text=Boligrafo",
         active: true,
         cost: 600,
+        tag: "Oferta",
     },
     {
         id: "p3",
@@ -34,6 +36,7 @@ let PRODUCTS: Product[] = [
         imageUrl: "https://placehold.co/400?text=Mochila",
         active: true,
         cost: 15000,
+        tag: "Nuevo",
     },
 ];
 

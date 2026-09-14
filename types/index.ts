@@ -12,6 +12,7 @@ export interface Product {
     details?: string;   // Extended product details
     active: boolean; // Si el producto se muestra o no
     cost: number; // Costo de compra (Col J en Sheets)
+    tag?: string; // Etiqueta destacada: Oferta, Nuevo, Destacado, etc. (Col K en Sheets)
 }
 
 export interface User {

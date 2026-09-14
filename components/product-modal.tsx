@@ -132,10 +132,29 @@ export function ProductModal({ product, isOpen, onClose, isApproved, session }: 
 
                 {/* Right Side: Info */}
                 <div className="flex-1 p-6 md:p-10 flex flex-col h-full bg-white">
-                    <div className="mb-2">
+                    <div className="mb-2 flex flex-wrap items-center gap-2">
                         <span className="text-xs font-bold uppercase tracking-widest text-[#facc15] bg-[#122241] px-3 py-1 rounded-full">
                             {product.category}
                         </span>
+                        {product.tag && (
+                            <span className={cn(
+                                "text-xs font-black uppercase tracking-wider px-3 py-1 rounded-full shadow-xs flex items-center gap-1",
+                                product.tag.toLowerCase().includes("oferta") || product.tag.includes("%")
+                                    ? "bg-red-500 text-white"
+                                    : product.tag.toLowerCase().includes("nuevo")
+                                    ? "bg-emerald-500 text-white"
+                                    : product.tag.toLowerCase().includes("destacado") || product.tag.toLowerCase().includes("favorito")
+                                    ? "bg-[#122241] text-[#facc15] border border-[#facc15]/30"
+                                    : product.tag.toLowerCase().includes("liquid")
+                                    ? "bg-amber-600 text-white"
+                                    : "bg-zinc-800 text-white"
+                            )}>
+                                {product.tag.toLowerCase().includes("oferta") || product.tag.includes("%") ? "🔥" :
+                                 product.tag.toLowerCase().includes("nuevo") ? "✨" :
+                                 product.tag.toLowerCase().includes("destacado") ? "⭐" :
+                                 product.tag.toLowerCase().includes("liquid") ? "🏷️" : "🏷️"} {product.tag}
+                            </span>
+                        )}
                     </div>
 
                     <h2 className="text-2xl md:text-3xl font-extrabold text-[#122241] mb-4">

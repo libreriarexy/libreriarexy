@@ -36,6 +36,9 @@ const DEFAULT_BANNERS: Banner[] = [
 // F: Categoría
 // G: Imagen URL
 // H: Activo (TRUE/FALSE)
+// I: Detalle
+// J: Costo
+// K: Etiqueta (Oferta, Nuevo, Destacado, etc.)
 
 const SCOPES = ['https://www.googleapis.com/auth/spreadsheets'];
 
@@ -87,7 +90,7 @@ export const googleSheetsDb: DatabaseAdapter = {
 
             const spreadsheetId = process.env.GOOGLE_SHEETS_ID;
             console.log("Fetching from Spreadsheet ID:", spreadsheetId ? "DEFINED" : "UNDEFINED");
-            const range = 'Productos!A2:J'; // ID, Nombre, Desc, Precio, Stock, Cat, Imagen, Activo, Detalle, Costo
+            const range = 'Productos!A2:K'; // ID, Nombre, Desc, Precio, Stock, Cat, Imagen, Activo, Detalle, Costo, Etiqueta
 
             const response = await sheets.spreadsheets.values.get({
                 spreadsheetId,
@@ -113,6 +116,7 @@ export const googleSheetsDb: DatabaseAdapter = {
                     active: row[7] === "TRUE",
                     details: row[8] || "",
                     cost: parseSheetsNumber(row[9]),
+                    tag: row[10] ? row[10].trim() : "",
                 };
             });
         } catch (error) {
@@ -172,12 +176,13 @@ export const googleSheetsDb: DatabaseAdapter = {
                 allImages,
                 product.active ? "TRUE" : "FALSE",
                 product.details || "",
-                product.cost ?? 0
+                product.cost ?? 0,
+                product.tag || ""
             ];
 
             await sheets.spreadsheets.values.append({
                 spreadsheetId,
-                range: 'Productos!A:J',
+                range: 'Productos!A:K',
                 valueInputOption: 'USER_ENTERED',
                 requestBody: { values: [row] }
             });
@@ -209,12 +214,13 @@ export const googleSheetsDb: DatabaseAdapter = {
                 allImages,
                 product.active ? "TRUE" : "FALSE",
                 product.details || "",
-                product.cost ?? 0
+                product.cost ?? 0,
+                product.tag || ""
             ];
 
             await sheets.spreadsheets.values.update({
                 spreadsheetId,
-                range: `Productos!A${rowNumber}:J${rowNumber}`,
+                range: `Productos!A${rowNumber}:K${rowNumber}`,
                 valueInputOption: 'USER_ENTERED',
                 requestBody: { values: [row] }
             });

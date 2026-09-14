@@ -56,6 +56,25 @@ export function ProductCard({ product }: { product: Product }) {
                         className="w-full h-full object-contain transition-transform duration-700 group-hover:scale-105"
                         loading="lazy"
                     />
+                    {product.tag && (
+                        <div className={cn(
+                            "absolute top-3 left-3 z-10 shadow-lg px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider flex items-center gap-1 backdrop-blur-xs",
+                            product.tag.toLowerCase().includes("oferta") || product.tag.includes("%")
+                                ? "bg-red-500 text-white"
+                                : product.tag.toLowerCase().includes("nuevo")
+                                ? "bg-emerald-500 text-white"
+                                : product.tag.toLowerCase().includes("destacado") || product.tag.toLowerCase().includes("favorito")
+                                ? "bg-[#122241] text-[#facc15] border border-[#facc15]/30"
+                                : product.tag.toLowerCase().includes("liquid")
+                                ? "bg-amber-600 text-white"
+                                : "bg-[#122241] text-white"
+                        )}>
+                            {product.tag.toLowerCase().includes("oferta") || product.tag.includes("%") ? "🔥" :
+                             product.tag.toLowerCase().includes("nuevo") ? "✨" :
+                             product.tag.toLowerCase().includes("destacado") ? "⭐" :
+                             product.tag.toLowerCase().includes("liquid") ? "🏷️" : "🏷️"} {product.tag}
+                        </div>
+                    )}
                     {product.stock <= 0 && (
                         <div className="absolute top-3 right-3 bg-red-500/90 backdrop-blur-sm text-white text-[10px] font-bold px-2 py-1 rounded-full uppercase tracking-widest z-10 shadow-lg">
                             Agotado
@@ -70,6 +89,11 @@ export function ProductCard({ product }: { product: Product }) {
                         <span className="text-[10px] font-bold uppercase tracking-widest text-[#122241] bg-[#facc15] px-2 py-0.5 rounded-sm shadow-sm">
                             {product.category}
                         </span>
+                        {product.tag && (
+                            <span className="text-[10px] font-extrabold uppercase tracking-wider text-red-600 bg-red-50 px-2 py-0.5 rounded-full border border-red-200">
+                                {product.tag}
+                            </span>
+                        )}
                     </div>
                     <CardTitle className="text-base font-bold text-[#122241] line-clamp-2 min-h-[48px] leading-snug">
                         {product.name}

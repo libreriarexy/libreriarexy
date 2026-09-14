@@ -131,7 +131,8 @@ export function ProductManager({ initialProducts }: ProductManagerProps) {
                 stock: parseInt(formData.get("stock") as string) || 0,
                 imageUrl: (formData.get("imageUrl") as string) || "",
                 description: (formData.get("description") as string) || "",
-                active: true
+                active: true,
+                tag: (formData.get("tag") as string)?.trim() || ""
             };
             setProducts(prev => [newP, ...prev]);
             setIsCreateOpen(false);
@@ -163,7 +164,8 @@ export function ProductManager({ initialProducts }: ProductManagerProps) {
                 stock: parseInt(formData.get("stock") as string) || 0,
                 imageUrl: (formData.get("imageUrl") as string) || "",
                 description: (formData.get("description") as string) || "",
-                active: formData.get("active") === "true"
+                active: formData.get("active") === "true",
+                tag: (formData.get("tag") as string)?.trim() || ""
             };
             setProducts(prev => prev.map(p => p.id === editingProduct.id ? updated : p));
             setEditingProduct(null);
@@ -300,9 +302,16 @@ export function ProductManager({ initialProducts }: ProductManagerProps) {
                                                 {/* Nombre y categoría */}
                                                 <td className="py-3 px-4 max-w-xs">
                                                     <p className="font-black text-sm text-[#122241] truncate">{product.name}</p>
-                                                    <span className="inline-block mt-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-900 bg-amber-100 px-2 py-0.5 rounded">
-                                                        {product.category || "General"}
-                                                    </span>
+                                                    <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                                        <span className="inline-block text-[10px] font-bold uppercase tracking-wider text-amber-900 bg-amber-100 px-2 py-0.5 rounded">
+                                                            {product.category || "General"}
+                                                        </span>
+                                                        {product.tag && (
+                                                            <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-red-700 bg-red-100 border border-red-200 px-2 py-0.5 rounded-full">
+                                                                🏷️ {product.tag}
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                 </td>
 
                                                 {/* Costo */}
@@ -464,6 +473,46 @@ export function ProductManager({ initialProducts }: ProductManagerProps) {
                                 <Input name="description" placeholder="Descripción breve del artículo..." className="h-11 rounded-xl bg-zinc-50" />
                             </div>
 
+                            <div className="space-y-1.5">
+                                <div className="flex items-center justify-between">
+                                    <label className="text-xs font-black text-[#122241] uppercase tracking-wider">
+                                        Etiqueta Destacada (Opcional)
+                                    </label>
+                                    <span className="text-[10px] text-zinc-400">Ej: Oferta, Nuevo, Destacado</span>
+                                </div>
+                                <Input
+                                    id="createProdTag"
+                                    name="tag"
+                                    placeholder="Escribí una etiqueta o elegí un atajo..."
+                                    className="h-11 rounded-xl bg-zinc-50"
+                                />
+                                <div className="flex flex-wrap gap-1.5 pt-1">
+                                    {["Oferta", "Nuevo", "Destacado", "Liquidación"].map((t) => (
+                                        <button
+                                            key={t}
+                                            type="button"
+                                            onClick={() => {
+                                                const el = document.getElementById("createProdTag") as HTMLInputElement;
+                                                if (el) el.value = t;
+                                            }}
+                                            className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-zinc-100 hover:bg-[#facc15] hover:text-[#122241] text-zinc-700 transition-colors"
+                                        >
+                                            +{t}
+                                        </button>
+                                    ))}
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const el = document.getElementById("createProdTag") as HTMLInputElement;
+                                            if (el) el.value = "";
+                                        }}
+                                        className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-400 transition-colors"
+                                    >
+                                        Sin etiqueta
+                                    </button>
+                                </div>
+                            </div>
+
                             <div className="flex gap-3 pt-4 border-t">
                                 <Button
                                     type="button"
@@ -553,6 +602,47 @@ export function ProductManager({ initialProducts }: ProductManagerProps) {
                                     Descripción / Detalle
                                 </label>
                                 <Input name="description" defaultValue={editingProduct.description} className="h-11 rounded-xl bg-zinc-50" />
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <div className="flex items-center justify-between">
+                                    <label className="text-xs font-black text-[#122241] uppercase tracking-wider">
+                                        Etiqueta Destacada (Opcional)
+                                    </label>
+                                    <span className="text-[10px] text-zinc-400">Ej: Oferta, Nuevo, Destacado</span>
+                                </div>
+                                <Input
+                                    id="editProdTag"
+                                    name="tag"
+                                    defaultValue={editingProduct.tag || ""}
+                                    placeholder="Escribí una etiqueta o elegí un atajo..."
+                                    className="h-11 rounded-xl bg-zinc-50"
+                                />
+                                <div className="flex flex-wrap gap-1.5 pt-1">
+                                    {["Oferta", "Nuevo", "Destacado", "Liquidación"].map((t) => (
+                                        <button
+                                            key={t}
+                                            type="button"
+                                            onClick={() => {
+                                                const el = document.getElementById("editProdTag") as HTMLInputElement;
+                                                if (el) el.value = t;
+                                            }}
+                                            className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-zinc-100 hover:bg-[#facc15] hover:text-[#122241] text-zinc-700 transition-colors"
+                                        >
+                                            +{t}
+                                        </button>
+                                    ))}
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const el = document.getElementById("editProdTag") as HTMLInputElement;
+                                            if (el) el.value = "";
+                                        }}
+                                        className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-400 transition-colors"
+                                    >
+                                        Quitar etiqueta
+                                    </button>
+                                </div>
                             </div>
 
                             <div className="flex items-center gap-2 pt-1">

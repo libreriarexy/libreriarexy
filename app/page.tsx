@@ -90,9 +90,14 @@ export default async function Home() {
   const defaultCategories = ["Escolar", "Escritura", "Papelería", "Oficina", "Arte", "Accesorios"];
   const displayCategories = Array.from(new Set([...existingCategories, ...defaultCategories])).slice(0, 6);
 
-  // Featured products (up to 8, in-stock prioritized)
+  // Featured products (up to 8, tagged and in-stock prioritized)
   const featuredProducts = [...activeProducts]
-    .sort((a, b) => (b.stock > 0 ? 1 : 0) - (a.stock > 0 ? 1 : 0))
+    .sort((a, b) => {
+      const aTag = a.tag && a.tag.trim().length > 0 ? 1 : 0;
+      const bTag = b.tag && b.tag.trim().length > 0 ? 1 : 0;
+      if (bTag !== aTag) return bTag - aTag;
+      return (b.stock > 0 ? 1 : 0) - (a.stock > 0 ? 1 : 0);
+    })
     .slice(0, 8);
 
   return (

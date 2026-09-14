@@ -13,6 +13,7 @@ export async function createProductAction(formData: FormData) {
         const stock = parseInt(formData.get("stock") as string) || 0;
         const imageUrl = (formData.get("imageUrl") as string)?.trim() || "";
         const description = (formData.get("description") as string)?.trim() || "";
+        const tag = (formData.get("tag") as string)?.trim() || "";
 
         if (!name) {
             return { success: false, error: "El nombre del producto es obligatorio." };
@@ -27,7 +28,8 @@ export async function createProductAction(formData: FormData) {
             stock,
             imageUrl,
             description,
-            active: true
+            active: true,
+            tag
         };
 
         await db.createProduct(newProduct);
@@ -54,6 +56,7 @@ export async function updateProductAction(id: string, formData: FormData) {
         const imageUrl = (formData.get("imageUrl") as string)?.trim() || "";
         const description = (formData.get("description") as string)?.trim() || "";
         const active = formData.get("active") === "true";
+        const tag = (formData.get("tag") as string)?.trim() || "";
 
         if (!name) {
             return { success: false, error: "El nombre del producto es obligatorio." };
@@ -68,7 +71,8 @@ export async function updateProductAction(id: string, formData: FormData) {
             stock,
             imageUrl,
             description,
-            active
+            active,
+            tag
         };
 
         await db.updateProduct(updatedProduct);
@@ -82,6 +86,32 @@ export async function updateProductAction(id: string, formData: FormData) {
     } catch (error: any) {
         console.error("Error updating product:", error);
         return { success: false, error: error.message || "Error al actualizar el producto." };
+    }
+}
+
+export async function quickUpdateTagAction(id: string, tag: string) {
+    try {
+        const product = await db.getProduct(id);
+        if (!product) {
+            return { success: false, error: "Producto no encontrado." };
+        }
+
+        const updated: Product = {
+            ...product,
+            tag: tag.trim()
+        };
+
+        await db.updateProduct(updated);
+
+        revalidatePath("/admin/productos");
+        revalidatePath("/admin/facturero");
+        revalidatePath("/catalog");
+        revalidatePath("/");
+
+        return { success: true };
+    } catch (error: any) {
+        console.error("Error updating tag:", error);
+        return { success: false, error: error.message || "Error al actualizar la etiqueta." };
     }
 }
 
