@@ -44,16 +44,35 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }, [items]);
 
     const addToCart = (product: Product, quantity: number) => {
+        const maxStock = Math.max(0, product.stock || 0);
+        if (maxStock <= 0) {
+            toast({
+                title: "Sin Stock",
+                description: "Este producto no tiene unidades disponibles en este momento."
+            });
+            return;
+        }
+
         setItems((prev) => {
             const existing = prev.find((i) => i.product.id === product.id);
             if (existing) {
+                const currentQty = existing.quantity;
+                const newQty = Math.min(maxStock, currentQty + quantity);
+                if (currentQty >= maxStock) {
+                    toast({
+                        title: "Límite de Stock",
+                        description: `Ya alcanzaste la cantidad máxima disponible de este producto.`
+                    });
+                    return prev;
+                }
                 return prev.map((i) =>
                     i.product.id === product.id
-                        ? { ...i, quantity: i.quantity + quantity }
+                        ? { ...i, quantity: newQty }
                         : i
                 );
             }
-            return [...prev, { product, quantity }];
+            const initialQty = Math.min(maxStock, quantity);
+            return [...prev, { product, quantity: initialQty }];
         });
         // Auto open cart sidebar when something is added
         setCartOpen(true);

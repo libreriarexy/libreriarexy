@@ -120,19 +120,12 @@ export function ProductCard({ product }: { product: Product }) {
                                 {session ? "Pendiente" : "Logueate"}
                             </div>
                         )}
-                        {session?.user?.role === "ADMIN" && (
-                            <div className="text-[10px] uppercase font-bold text-zinc-400 bg-zinc-100 px-2 py-1 rounded">
-                                Stock: {product.stock > 0 ? product.stock : 0}
-                            </div>
-                        )}
-                        {session?.user?.role !== "ADMIN" && (
-                            <div className={cn(
-                                "text-[10px] uppercase font-bold px-2 py-1 rounded",
-                                product.stock > 0 ? "text-green-600 bg-green-50" : "text-red-500 bg-red-50"
-                            )}>
-                                {product.stock > 0 ? "Disponible" : "Sin Stock"}
-                            </div>
-                        )}
+                        <div className={cn(
+                            "text-[10px] uppercase font-black tracking-wider px-2 py-1 rounded",
+                            product.stock > 0 ? "text-green-700 bg-green-50 border border-green-200" : "text-red-600 bg-red-50 border border-red-200"
+                        )}>
+                            {product.stock > 0 ? "Disponible" : "Sin Stock"}
+                        </div>
                     </div>
 
                     {isApproved && product.stock > 0 && (

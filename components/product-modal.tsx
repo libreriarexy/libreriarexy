@@ -181,48 +181,49 @@ export function ProductModal({ product, isOpen, onClose, isApproved, session }: 
                     </div>
 
                     <div className="space-y-6 mt-auto">
-                        <div className="flex items-center justify-between text-sm">
-                            <span className="text-muted-foreground">Estado:</span>
+                        <div className="flex items-center justify-between text-sm py-2 border-y border-zinc-100">
+                            <span className="text-zinc-500 font-medium">Estado:</span>
                             <span className={cn(
-                                "font-bold",
-                                product.stock > 0 ? "text-green-600" : "text-destructive"
+                                "font-black uppercase tracking-wider text-xs px-3 py-1 rounded-full",
+                                product.stock > 0 ? "text-green-700 bg-green-50 border border-green-200" : "text-red-700 bg-red-50 border border-red-200"
                             )}>
                                 {product.stock > 0 ? "Disponible" : "Sin Stock"}
                             </span>
-                            {session?.user?.role === "ADMIN" && product.stock > 0 && (
-                                <span className="text-[10px] bg-zinc-100 px-2 py-0.5 rounded text-zinc-500 font-bold ml-2">
-                                    ({product.stock} u.)
-                                </span>
-                            )}
                         </div>
 
                         {isApproved && product.stock > 0 && (
                             <div className="flex flex-col gap-4">
                                 <div className="flex items-center gap-4">
-                                    <div className="flex items-center border-2 border-zinc-200 rounded-lg overflow-hidden h-12">
+                                    <div className="flex items-center border-2 border-zinc-200 rounded-xl overflow-hidden h-12 bg-white shadow-xs">
                                         <button
-                                            className="px-4 hover:bg-zinc-50 transition-colors disabled:opacity-30"
+                                            type="button"
+                                            className="px-4 hover:bg-zinc-100 text-[#122241] transition-colors disabled:opacity-30 h-full flex items-center justify-center cursor-pointer"
                                             onClick={() => setQuantity(Math.max(1, quantity - 1))}
                                             disabled={quantity <= 1}
+                                            title="Restar 1"
                                         >
-                                            <Minus className="h-4 w-4" />
+                                            <Minus className="h-4 w-4 text-[#122241]" />
                                         </button>
-                                        <span className="w-12 text-center font-bold text-lg">{quantity}</span>
+                                        <span className="w-12 text-center font-black text-lg text-[#122241] select-none">
+                                            {quantity}
+                                        </span>
                                         <button
-                                            className="px-4 hover:bg-zinc-50 transition-colors disabled:opacity-30"
+                                            type="button"
+                                            className="px-4 hover:bg-zinc-100 text-[#122241] transition-colors disabled:opacity-30 h-full flex items-center justify-center cursor-pointer"
                                             onClick={() => setQuantity(Math.min(product.stock, quantity + 1))}
                                             disabled={quantity >= product.stock}
+                                            title="Sumar 1"
                                         >
-                                            <Plus className="h-4 w-4" />
+                                            <Plus className="h-4 w-4 text-[#122241]" />
                                         </button>
                                     </div>
-                                    <p className="text-sm text-muted-foreground">
-                                        Subtotal: <span className="font-bold text-[#122241]">{priceFormatter.format(product.price * quantity)}</span>
+                                    <p className="text-sm text-zinc-500 font-medium">
+                                        Subtotal: <span className="font-black text-[#122241] text-base">{priceFormatter.format(product.price * quantity)}</span>
                                     </p>
                                 </div>
 
                                 <Button
-                                    className="w-full h-14 text-lg font-bold gap-2 shadow-lg shadow-primary/20"
+                                    className="w-full h-14 text-lg font-black gap-2 shadow-lg bg-[#facc15] hover:bg-[#eab308] text-[#122241] border-none"
                                     onClick={handleAddToCart}
                                 >
                                     <ShoppingCart className="h-5 w-5" />
