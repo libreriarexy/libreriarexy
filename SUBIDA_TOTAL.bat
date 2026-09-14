@@ -18,6 +18,18 @@ git commit -m "Auto-update: %timestamp%"
 echo [+] Subiendo a GitHub (main)...
 git push origin main
 
+if %ERRORLEVEL% NEQ 0 (
+    echo.
+    echo =========================================================
+    echo  [!] NO SE PUDO SUBIR A GITHUB (Error de autenticacion)
+    echo  Si se abrio una ventana de GitHub en el navegador,
+    echo  inicia sesion con la cuenta de 'libreriarexy' y autoriza.
+    echo =========================================================
+    echo.
+    pause
+    exit /b %ERRORLEVEL%
+)
+
 echo.
 echo =========================================
 echo    ¡LISTO! Los cambios estan en camino.
