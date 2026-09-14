@@ -30,9 +30,10 @@ import {
 
 interface ProductManagerProps {
     initialProducts: Product[];
+    alertCounts?: Record<string, number>;
 }
 
-export function ProductManager({ initialProducts }: ProductManagerProps) {
+export function ProductManager({ initialProducts, alertCounts = {} }: ProductManagerProps) {
     const [products, setProducts] = useState<Product[]>(initialProducts);
     const [searchTerm, setSearchTerm] = useState("");
     const [stockFilter, setStockFilter] = useState<"ALL" | "IN_STOCK" | "OUT_OF_STOCK">("ALL");
@@ -335,25 +336,32 @@ export function ProductManager({ initialProducts }: ProductManagerProps) {
 
                                                 {/* Stock con botones rápidos */}
                                                 <td className="py-3 px-4 text-center">
-                                                    <div className="inline-flex items-center gap-1.5 bg-zinc-100 rounded-xl p-1 border border-zinc-200">
-                                                        <button
-                                                            onClick={() => handleStockDelta(product.id, -1)}
-                                                            disabled={(product.stock || 0) <= 0}
-                                                            className="h-6 w-6 rounded-lg bg-white hover:bg-zinc-200 flex items-center justify-center text-[#122241] font-bold shadow-xs disabled:opacity-30"
-                                                            title="Restar 1"
-                                                        >
-                                                            <Minus className="h-3 w-3" />
-                                                        </button>
-                                                        <span className={`w-10 text-center font-black text-xs ${hasStock ? "text-[#122241]" : "text-red-500 font-extrabold"}`}>
-                                                            {product.stock || 0}
-                                                        </span>
-                                                        <button
-                                                            onClick={() => handleStockDelta(product.id, 1)}
-                                                            className="h-6 w-6 rounded-lg bg-white hover:bg-zinc-200 flex items-center justify-center text-[#122241] font-bold shadow-xs"
-                                                            title="Sumar 1"
-                                                        >
-                                                            <Plus className="h-3 w-3" />
-                                                        </button>
+                                                    <div className="inline-flex flex-col items-center">
+                                                        <div className="inline-flex items-center gap-1.5 bg-zinc-100 rounded-xl p-1 border border-zinc-200">
+                                                            <button
+                                                                onClick={() => handleStockDelta(product.id, -1)}
+                                                                disabled={(product.stock || 0) <= 0}
+                                                                className="h-6 w-6 rounded-lg bg-white hover:bg-zinc-200 flex items-center justify-center text-[#122241] font-bold shadow-xs disabled:opacity-30 cursor-pointer"
+                                                                title="Restar 1"
+                                                            >
+                                                                <Minus className="h-3 w-3" />
+                                                            </button>
+                                                            <span className={`w-10 text-center font-black text-xs ${hasStock ? "text-[#122241]" : "text-red-500 font-extrabold"}`}>
+                                                                {product.stock || 0}
+                                                            </span>
+                                                            <button
+                                                                onClick={() => handleStockDelta(product.id, 1)}
+                                                                className="h-6 w-6 rounded-lg bg-white hover:bg-zinc-200 flex items-center justify-center text-[#122241] font-bold shadow-xs cursor-pointer"
+                                                                title="Sumar 1"
+                                                            >
+                                                                <Plus className="h-3 w-3" />
+                                                            </button>
+                                                        </div>
+                                                        {alertCounts[product.id] ? (
+                                                            <span className="inline-flex items-center gap-1 text-[10px] font-black text-amber-800 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full mt-1.5 shadow-xs" title={`${alertCounts[product.id]} cliente(s) esperando reposición de este producto`}>
+                                                                🔔 {alertCounts[product.id]} en espera
+                                                            </span>
+                                                        ) : null}
                                                     </div>
                                                 </td>
 

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, User, MapPin, Phone, Mail, Wallet, Clock } from "lucide-react";
 import Link from "next/link";
 import { ProfileForm } from "@/components/profile-form";
+import { ProfileFavorites } from "@/components/profile-favorites";
 
 export default async function ProfilePage() {
     const session = await getServerSession(authOptions);
@@ -18,6 +19,8 @@ export default async function ProfilePage() {
 
     const user = await db.getUserByEmail(session.user.email!);
     const orders = await db.getOrdersByUser(session.user.id);
+    const products = await db.getProducts();
+    const activeProducts = products.filter(p => p.active);
 
     if (!user) return <div>Usuario no encontrado</div>;
 
@@ -99,6 +102,9 @@ export default async function ProfilePage() {
                         </Card>
                     </div>
                 </div>
+
+                {/* Favorites Section */}
+                <ProfileFavorites products={activeProducts} />
 
                 {/* Orders History Section */}
                 <div className="space-y-6">

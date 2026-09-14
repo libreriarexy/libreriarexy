@@ -8,6 +8,9 @@ import { cn } from "@/lib/utils";
 import { useCart } from "@/context/cart-context";
 import { toast } from "@/components/ui/use-toast-simplified";
 
+import { FavoriteButton } from "@/components/favorite-button";
+import { RestockButton } from "@/components/restock-button";
+
 interface ProductModalProps {
     product: Product;
     isOpen: boolean;
@@ -131,29 +134,33 @@ export function ProductModal({ product, isOpen, onClose, isApproved, session }: 
                 <div className="md:w-1/2 flex flex-col h-full min-h-0 bg-white overflow-hidden">
                     {/* Scrollable details container */}
                     <div className="flex-1 overflow-y-auto p-6 md:p-8 space-y-4 min-h-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-xs font-bold uppercase tracking-widest text-[#facc15] bg-[#122241] px-3 py-1 rounded-full">
-                                {product.category}
-                            </span>
-                            {product.tag && (
-                                <span className={cn(
-                                    "text-xs font-black uppercase tracking-wider px-3 py-1 rounded-full shadow-xs flex items-center gap-1",
-                                    product.tag.toLowerCase().includes("oferta") || product.tag.includes("%")
-                                        ? "bg-red-500 text-white"
-                                        : product.tag.toLowerCase().includes("nuevo")
-                                        ? "bg-emerald-500 text-white"
-                                        : product.tag.toLowerCase().includes("destacado") || product.tag.toLowerCase().includes("favorito")
-                                        ? "bg-[#122241] text-[#facc15] border border-[#facc15]/30"
-                                        : product.tag.toLowerCase().includes("liquid")
-                                        ? "bg-amber-600 text-white"
-                                        : "bg-zinc-800 text-white"
-                                )}>
-                                    {product.tag.toLowerCase().includes("oferta") || product.tag.includes("%") ? "🔥" :
-                                     product.tag.toLowerCase().includes("nuevo") ? "✨" :
-                                     product.tag.toLowerCase().includes("destacado") ? "⭐" :
-                                     product.tag.toLowerCase().includes("liquid") ? "🏷️" : "🏷️"} {product.tag}
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-xs font-bold uppercase tracking-widest text-[#facc15] bg-[#122241] px-3 py-1 rounded-full">
+                                    {product.category}
                                 </span>
-                            )}
+                                {product.tag && (
+                                    <span className={cn(
+                                        "text-xs font-black uppercase tracking-wider px-3 py-1 rounded-full shadow-xs flex items-center gap-1",
+                                        product.tag.toLowerCase().includes("oferta") || product.tag.includes("%")
+                                            ? "bg-red-500 text-white"
+                                            : product.tag.toLowerCase().includes("nuevo")
+                                            ? "bg-emerald-500 text-white"
+                                            : product.tag.toLowerCase().includes("destacado") || product.tag.toLowerCase().includes("favorito")
+                                            ? "bg-[#122241] text-[#facc15] border border-[#facc15]/30"
+                                            : product.tag.toLowerCase().includes("liquid")
+                                            ? "bg-amber-600 text-white"
+                                            : "bg-zinc-800 text-white"
+                                    )}>
+                                        {product.tag.toLowerCase().includes("oferta") || product.tag.includes("%") ? "🔥" :
+                                         product.tag.toLowerCase().includes("nuevo") ? "✨" :
+                                         product.tag.toLowerCase().includes("destacado") ? "⭐" :
+                                         product.tag.toLowerCase().includes("liquid") ? "🏷️" : "🏷️"} {product.tag}
+                                    </span>
+                                )}
+                            </div>
+
+                            <FavoriteButton productId={product.id} productName={product.name} variant="full" />
                         </div>
 
                         <h2 className="text-2xl md:text-3xl font-extrabold text-[#122241] leading-tight">
@@ -193,7 +200,18 @@ export function ProductModal({ product, isOpen, onClose, isApproved, session }: 
                     </div>
 
                     {/* Pinned Bottom Action Bar */}
-                    {isApproved && product.stock > 0 && (
+                    {product.stock <= 0 ? (
+                        <div className="p-4 md:p-6 bg-zinc-50 border-t border-zinc-100 shrink-0 z-10 space-y-2">
+                            <p className="text-xs font-semibold text-zinc-500 text-center">
+                                Este producto no tiene unidades en este momento.
+                            </p>
+                            <RestockButton 
+                                productId={product.id} 
+                                productName={product.name} 
+                                className="h-12 w-full text-base rounded-xl cursor-pointer" 
+                            />
+                        </div>
+                    ) : isApproved ? (
                         <div className="p-4 md:p-6 bg-zinc-50 border-t border-zinc-100 shrink-0 z-10">
                             <div className="flex items-center justify-between gap-4 mb-3">
                                 <div className="flex items-center border-2 border-zinc-200 rounded-xl overflow-hidden h-11 bg-white shadow-xs">
@@ -228,14 +246,14 @@ export function ProductModal({ product, isOpen, onClose, isApproved, session }: 
                             </div>
 
                             <Button
-                                className="w-full h-12 text-base font-black gap-2 shadow-md bg-[#facc15] hover:bg-[#eab308] text-[#122241] border-none rounded-xl"
+                                className="w-full h-12 text-base font-black gap-2 shadow-md bg-[#facc15] hover:bg-[#eab308] text-[#122241] border-none rounded-xl cursor-pointer"
                                 onClick={handleAddToCart}
                             >
                                 <ShoppingCart className="h-5 w-5" />
                                 Agregar al Carrito
                             </Button>
                         </div>
-                    )}
+                    ) : null}
                 </div>
             </div>
         </div>

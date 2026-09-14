@@ -11,6 +11,8 @@ import { Minus, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 import { ProductModal } from "@/components/product-modal";
+import { FavoriteButton } from "@/components/favorite-button";
+import { RestockButton } from "@/components/restock-button";
 
 export function ProductCard({ product }: { product: Product }) {
     const { data: session } = useSession();
@@ -46,7 +48,7 @@ export function ProductCard({ product }: { product: Product }) {
     return (
         <>
             <Card
-                className="overflow-hidden flex flex-col h-full hover:shadow-2xl transition-all duration-500 cursor-pointer group border border-zinc-100 bg-white shadow-md hover:-translate-y-1 hover:border-[#facc15] hover:shadow-[#facc15]/20"
+                className="overflow-hidden flex flex-col h-full hover:shadow-2xl transition-all duration-500 cursor-pointer group border border-zinc-100 bg-white shadow-md hover:-translate-y-1 hover:border-[#facc15] hover:shadow-[#facc15]/20 relative"
                 onClick={() => setIsModalOpen(true)}
             >
                 <div className="relative h-64 w-full bg-white overflow-hidden">
@@ -56,6 +58,12 @@ export function ProductCard({ product }: { product: Product }) {
                         className="w-full h-full object-contain transition-transform duration-700 group-hover:scale-105"
                         loading="lazy"
                     />
+
+                    {/* Favorite Button */}
+                    <div className="absolute top-3 right-3 z-20">
+                        <FavoriteButton productId={product.id} productName={product.name} />
+                    </div>
+
                     {product.tag && (
                         <div className={cn(
                             "absolute top-3 left-3 z-10 shadow-lg px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider flex items-center gap-1 backdrop-blur-xs",
@@ -76,7 +84,7 @@ export function ProductCard({ product }: { product: Product }) {
                         </div>
                     )}
                     {product.stock <= 0 && (
-                        <div className="absolute top-3 right-3 bg-red-500/90 backdrop-blur-sm text-white text-[10px] font-bold px-2 py-1 rounded-full uppercase tracking-widest z-10 shadow-lg">
+                        <div className="absolute top-12 right-3 bg-red-500/90 backdrop-blur-sm text-white text-[10px] font-bold px-2 py-1 rounded-full uppercase tracking-widest z-10 shadow-lg">
                             Agotado
                         </div>
                     )}
@@ -128,11 +136,16 @@ export function ProductCard({ product }: { product: Product }) {
                         </div>
                     </div>
 
-                    {isApproved && product.stock > 0 && (
+                    {/* Action Area */}
+                    {product.stock <= 0 ? (
+                        <div className="w-full" onClick={(e) => e.stopPropagation()}>
+                            <RestockButton productId={product.id} productName={product.name} compact={true} />
+                        </div>
+                    ) : isApproved ? (
                         <div className="flex items-center gap-2 w-full" onClick={(e) => e.stopPropagation()}>
                             <div className="flex items-center bg-zinc-100 rounded-lg p-1">
                                 <Button
-                                    variant="ghost" size="icon" className="h-7 w-7 rounded-md text-[#122241] hover:bg-white"
+                                    variant="ghost" size="icon" className="h-7 w-7 rounded-md text-[#122241] hover:bg-white cursor-pointer"
                                     onClick={() => setQuantity(Math.max(1, quantity - 1))}
                                     disabled={quantity <= 1}
                                 >
@@ -140,7 +153,7 @@ export function ProductCard({ product }: { product: Product }) {
                                 </Button>
                                 <span className="w-8 text-center text-sm font-bold text-[#122241]">{quantity}</span>
                                 <Button
-                                    variant="ghost" size="icon" className="h-7 w-7 rounded-md text-[#122241] hover:bg-white"
+                                    variant="ghost" size="icon" className="h-7 w-7 rounded-md text-[#122241] hover:bg-white cursor-pointer"
                                     onClick={() => setQuantity(Math.min(product.stock, quantity + 1))}
                                     disabled={quantity >= product.stock}
                                 >
@@ -148,22 +161,19 @@ export function ProductCard({ product }: { product: Product }) {
                                 </Button>
                             </div>
                             <Button
-                                className="flex-1 h-9 bg-[#facc15] text-[#122241] hover:bg-[#eab308] font-bold shadow-lg shadow-yellow-500/10 border-none"
-                                disabled={!isApproved || product.stock <= 0}
+                                className="flex-1 h-9 bg-[#facc15] text-[#122241] hover:bg-[#eab308] font-bold shadow-lg shadow-yellow-500/10 border-none cursor-pointer"
                                 onClick={handleAddToCart}
                             >
                                 Agregar
                             </Button>
                         </div>
-                    )}
-
-                    {!isApproved && (
+                    ) : (
                         <Button
                             variant="secondary"
-                            className="w-full h-9 bg-white/10 text-white hover:bg-white/20 border-none"
-                            disabled
+                            className="w-full h-9 bg-zinc-100 text-[#122241] hover:bg-zinc-200 border-none cursor-pointer"
+                            onClick={() => setIsModalOpen(true)}
                         >
-                            {product.stock <= 0 ? "Sin Stock" : "Ver Detalle"}
+                            Ver Detalle
                         </Button>
                     )}
                 </CardFooter>

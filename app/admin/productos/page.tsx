@@ -1,10 +1,12 @@
 import { db } from "@/lib/db";
 import { ProductManager } from "@/components/admin/product-manager";
+import { getRestockAlertCounts } from "@/app/actions/restock";
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminProductsPage() {
     const products = await db.getProducts();
+    const alertCounts = await getRestockAlertCounts();
 
     return (
         <div className="space-y-6">
@@ -17,7 +19,7 @@ export default async function AdminProductsPage() {
                 </p>
             </div>
 
-            <ProductManager initialProducts={products} />
+            <ProductManager initialProducts={products} alertCounts={alertCounts} />
         </div>
     );
 }
