@@ -78,13 +78,14 @@ export function POSSystem({
         );
     }, []);
 
-    // Filter products for search
+    // Filter products for search (mostrar todos los resultados reales)
     const filteredProducts = useMemo(() => {
-        if (!search.trim()) return [];
+        const q = search.trim().toLowerCase();
+        if (!q) return [];
         return products.filter(p =>
-            p.name.toLowerCase().includes(search.toLowerCase()) ||
-            p.id.toLowerCase().includes(search.toLowerCase())
-        ).slice(0, 10);
+            p.name.toLowerCase().includes(q) ||
+            p.id.toLowerCase().includes(q)
+        );
     }, [search, products]);
 
     // Filter print rates
