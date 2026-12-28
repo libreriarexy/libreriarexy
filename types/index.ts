@@ -29,6 +29,7 @@ export interface User {
 }
 
 export type OrderStatus = 'PENDING' | 'PREPARED' | 'DELIVERED' | 'CANCELLED';
+export type PaymentMethod = 'CASH' | 'DIGITAL' | 'COMBINED';
 
 export interface OrderItem {
     productId: string;
@@ -42,12 +43,35 @@ export interface Order {
     id: string;
     userId: string;
     userEmail: string; // Redundancia útil para sheets
+    customerName?: string; // Nombre manual del cliente (ej: "Juan Perez") - Col J
     items: OrderItem[];
     total: number;
     profit: number; // Total profit of the order (Total - Costs)
     status: OrderStatus;
+    paymentMethod?: PaymentMethod; // Col I: 'CASH' | 'DIGITAL' | 'COMBINED'
+    paidCash?: number; // Monto abonado en Efectivo - Col K
+    paidDigital?: number; // Monto abonado en Digital / MP - Col L
     createdAt: string;
     updatedAt: string;
+}
+
+export type CashMovementType =
+    | 'SUPPLIER_PAYMENT'
+    | 'PERSONAL_EXPENSE'
+    | 'OTHER_EXPENSE'
+    | 'MP_YIELD'
+    | 'ADJUSTMENT';
+
+export interface CashMovement {
+    id: string;
+    date: string;
+    type: CashMovementType;
+    paymentMethod: PaymentMethod;
+    amount: number; // Positivo para ingresos/rendimientos/ajustes positivos; negativo para ajustes negativos. En gastos se guarda positivo y se resta.
+    description: string;
+    supplier?: string;
+    invoiceNumber?: string;
+    invoiceUrl?: string;
 }
 
 export interface Banner {
@@ -121,6 +145,7 @@ export interface DatabaseAdapter {
     getOrdersByUser(userId: string): Promise<Order[]>;
     createOrder(order: Order): Promise<string>; // Returns ID
     updateOrderStatus(orderId: string, status: Order['status']): Promise<void>;
+    updateOrderPayment(orderId: string, paidCash: number, paidDigital: number, paymentMethod: PaymentMethod): Promise<void>;
 
     // Banners
     getBanners(): Promise<Banner[]>;
@@ -132,4 +157,9 @@ export interface DatabaseAdapter {
     savePrintSupplies(supplies: PrintSupply[]): Promise<void>;
     getPrintRates(): Promise<PrintRate[]>;
     savePrintRates(rates: PrintRate[]): Promise<void>;
+
+    // Cash Movements (Caja Física / Digital)
+    getCashMovements(): Promise<CashMovement[]>;
+    addCashMovement(movement: CashMovement): Promise<void>;
+    deleteCashMovement(id: string): Promise<void>;
 }

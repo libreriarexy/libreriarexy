@@ -1,4 +1,4 @@
-import { DatabaseAdapter, Product, User, Order, Banner, PrintSupply, PrintRate } from "@/types";
+import { DatabaseAdapter, Product, User, Order, Banner, PrintSupply, PrintRate, CashMovement, PaymentMethod, CashMovementType } from "@/types";
 import { google } from "googleapis";
 import { DEFAULT_PRINT_SUPPLIES, DEFAULT_PRINT_RATES } from "./printing";
 
@@ -424,14 +424,14 @@ export const googleSheetsDb: DatabaseAdapter = {
 
     // --- Pedidos ---
     // Hoja: 'Pedidos'
-    // A: ID, B: UserID, C: UserEmail, D: Total, E: Status, F: CreatedAt, G: Items(JSON)
+    // A: ID, B: UserID, C: UserEmail, D: Total, E: Profit, F: Status, G: CreatedAt, H: Items(JSON), I: PaymentMethod, J: CustomerName, K: PaidCash, L: PaidDigital
 
     async getOrders() {
         try {
             const auth = getAuth();
             const sheets = google.sheets({ version: 'v4', auth });
             const spreadsheetId = process.env.GOOGLE_SHEETS_ID;
-            const range = 'Pedidos!A2:H';
+            const range = 'Pedidos!A2:L';
 
             const response = await sheets.spreadsheets.values.get({ spreadsheetId, range });
             const rows = response.data.values;
@@ -447,6 +447,24 @@ export const googleSheetsDb: DatabaseAdapter = {
                 const status = (row[5] || "PENDING") as any;
                 const createdAt = row[6] || new Date().toISOString();
                 const itemsJson = row[7] || "[]";
+                const rawMethod = (row[8] || "CASH").toString().trim().toUpperCase();
+                const paymentMethod: PaymentMethod =
+                    rawMethod === "DIGITAL" ? "DIGITAL" : rawMethod === "COMBINED" ? "COMBINED" : "CASH";
+                const customerName = (row[9] || "").toString().trim();
+                const hasCashCol = row[10] !== undefined && row[10] !== null && row[10].toString().trim() !== "";
+                const hasDigitalCol = row[11] !== undefined && row[11] !== null && row[11].toString().trim() !== "";
+
+                // Compatibilidad hacia atrás para pedidos viejos sin columnas K/L
+                const paidCash = hasCashCol
+                    ? parseSheetsNumber(row[10])
+                    : paymentMethod === "DIGITAL"
+                    ? 0
+                    : total;
+                const paidDigital = hasDigitalCol
+                    ? parseSheetsNumber(row[11])
+                    : paymentMethod === "DIGITAL"
+                    ? total
+                    : 0;
 
                 let items = [];
                 try {
@@ -459,9 +477,13 @@ export const googleSheetsDb: DatabaseAdapter = {
                     id,
                     userId,
                     userEmail,
+                    customerName,
                     total,
                     profit,
                     status,
+                    paymentMethod,
+                    paidCash,
+                    paidDigital,
                     createdAt,
                     updatedAt: createdAt,
                     items,
@@ -500,12 +522,16 @@ export const googleSheetsDb: DatabaseAdapter = {
                 order.profit || 0,
                 order.status || "PENDING",
                 order.createdAt || new Date().toISOString(),
-                JSON.stringify(order.items || [])
+                JSON.stringify(order.items || []),
+                order.paymentMethod || "CASH",
+                order.customerName || "",
+                order.paidCash ?? (order.paymentMethod === "DIGITAL" ? 0 : order.total || 0),
+                order.paidDigital ?? (order.paymentMethod === "DIGITAL" ? order.total || 0 : 0)
             ];
 
             await sheets.spreadsheets.values.append({
                 spreadsheetId,
-                range: 'Pedidos!A:H',
+                range: 'Pedidos!A:L',
                 valueInputOption: 'USER_ENTERED',
                 requestBody: {
                     values: [row]
@@ -536,6 +562,33 @@ export const googleSheetsDb: DatabaseAdapter = {
             });
         } catch (error) {
             console.error("Error updating order status in Sheets:", error);
+        }
+    },
+
+    async updateOrderPayment(orderId: string, paidCash: number, paidDigital: number, paymentMethod: PaymentMethod) {
+        try {
+            const orders = await this.getOrders();
+            const index = orders.findIndex(o => o.id === orderId);
+            if (index === -1) return;
+
+            const rowNumber = index + 2;
+            const auth = getAuth();
+            const sheets = google.sheets({ version: 'v4', auth });
+            const spreadsheetId = process.env.GOOGLE_SHEETS_ID;
+
+            await sheets.spreadsheets.values.batchUpdate({
+                spreadsheetId,
+                requestBody: {
+                    valueInputOption: 'USER_ENTERED',
+                    data: [
+                        { range: `Pedidos!I${rowNumber}`, values: [[paymentMethod]] },
+                        { range: `Pedidos!K${rowNumber}:L${rowNumber}`, values: [[paidCash, paidDigital]] }
+                    ]
+                }
+            });
+        } catch (error) {
+            console.error("Error updating order payment in Sheets:", error);
+            throw error;
         }
     },
 
@@ -940,6 +993,153 @@ export const googleSheetsDb: DatabaseAdapter = {
             });
         } catch (error) {
             console.error("Error saving print rates to Sheets:", error);
+            throw error;
+        }
+    },
+
+    // --- Movimientos de Caja (Gastos, Proveedores, Rendimientos MP, Ajustes) ---
+    // Hoja: 'MovimientosCaja'
+    // A: ID, B: Fecha, C: Tipo, D: MedioPago, E: Monto, F: Detalle, G: Proveedor, H: NroFactura, I: LinkFactura
+    async getCashMovements(): Promise<CashMovement[]> {
+        try {
+            const auth = getAuth();
+            const sheets = google.sheets({ version: 'v4', auth });
+            const spreadsheetId = process.env.GOOGLE_SHEETS_ID;
+            const range = 'MovimientosCaja!A2:I';
+
+            let response;
+            try {
+                response = await sheets.spreadsheets.values.get({ spreadsheetId, range });
+            } catch {
+                try {
+                    await sheets.spreadsheets.batchUpdate({
+                        spreadsheetId,
+                        requestBody: {
+                            requests: [{ addSheet: { properties: { title: 'MovimientosCaja' } } }]
+                        }
+                    });
+                    const headers = [
+                        'ID', 'Fecha', 'Tipo', 'MedioPago', 'Monto', 'Detalle', 'Proveedor', 'NroFactura', 'LinkFactura'
+                    ];
+                    await sheets.spreadsheets.values.update({
+                        spreadsheetId,
+                        range: 'MovimientosCaja!A1:I1',
+                        valueInputOption: 'USER_ENTERED',
+                        requestBody: { values: [headers] }
+                    });
+                } catch (createErr) {
+                    console.warn("No se pudo crear automáticamente la hoja MovimientosCaja:", createErr);
+                }
+                return [];
+            }
+
+            const rows = response.data.values;
+            if (!rows || rows.length === 0) return [];
+
+            return rows
+                .filter(row => row[0])
+                .map((row): CashMovement => ({
+                    id: (row[0] || "").toString().trim(),
+                    date: (row[1] || new Date().toISOString()).toString(),
+                    type: ((row[2] || "OTHER_EXPENSE").toString().trim().toUpperCase()) as CashMovementType,
+                    paymentMethod: ((row[3] || "CASH").toString().trim().toUpperCase() === "DIGITAL" ? "DIGITAL" : "CASH"),
+                    amount: parseSheetsNumber(row[4]),
+                    description: (row[5] || "").toString(),
+                    supplier: (row[6] || "").toString(),
+                    invoiceNumber: (row[7] || "").toString(),
+                    invoiceUrl: (row[8] || "").toString(),
+                }));
+        } catch (error) {
+            console.error("Error fetching cash movements from Sheets:", error);
+            return [];
+        }
+    },
+
+    async addCashMovement(movement: CashMovement): Promise<void> {
+        try {
+            const auth = getAuth();
+            const sheets = google.sheets({ version: 'v4', auth });
+            const spreadsheetId = process.env.GOOGLE_SHEETS_ID;
+
+            try {
+                await sheets.spreadsheets.values.get({ spreadsheetId, range: 'MovimientosCaja!A1:A1' });
+            } catch {
+                await sheets.spreadsheets.batchUpdate({
+                    spreadsheetId,
+                    requestBody: {
+                        requests: [{ addSheet: { properties: { title: 'MovimientosCaja' } } }]
+                    }
+                });
+                const headers = [
+                    'ID', 'Fecha', 'Tipo', 'MedioPago', 'Monto', 'Detalle', 'Proveedor', 'NroFactura', 'LinkFactura'
+                ];
+                await sheets.spreadsheets.values.update({
+                    spreadsheetId,
+                    range: 'MovimientosCaja!A1:I1',
+                    valueInputOption: 'USER_ENTERED',
+                    requestBody: { values: [headers] }
+                });
+            }
+
+            const row = [
+                movement.id || crypto.randomUUID(),
+                movement.date || new Date().toISOString(),
+                movement.type,
+                movement.paymentMethod,
+                movement.amount,
+                movement.description || "",
+                movement.supplier || "",
+                movement.invoiceNumber || "",
+                movement.invoiceUrl || ""
+            ];
+
+            await sheets.spreadsheets.values.append({
+                spreadsheetId,
+                range: 'MovimientosCaja!A:I',
+                valueInputOption: 'USER_ENTERED',
+                requestBody: { values: [row] }
+            });
+        } catch (error) {
+            console.error("Error adding cash movement to Sheets:", error);
+            throw error;
+        }
+    },
+
+    async deleteCashMovement(id: string): Promise<void> {
+        try {
+            const auth = getAuth();
+            const sheets = google.sheets({ version: 'v4', auth });
+            const spreadsheetId = process.env.GOOGLE_SHEETS_ID;
+
+            const current = await this.getCashMovements();
+            const filtered = current.filter(m => m.id !== id);
+
+            await sheets.spreadsheets.values.clear({
+                spreadsheetId,
+                range: 'MovimientosCaja!A2:I'
+            });
+
+            if (filtered.length > 0) {
+                const newRows = filtered.map(m => [
+                    m.id,
+                    m.date,
+                    m.type,
+                    m.paymentMethod,
+                    m.amount,
+                    m.description || "",
+                    m.supplier || "",
+                    m.invoiceNumber || "",
+                    m.invoiceUrl || ""
+                ]);
+                await sheets.spreadsheets.values.update({
+                    spreadsheetId,
+                    range: 'MovimientosCaja!A2:I',
+                    valueInputOption: 'USER_ENTERED',
+                    requestBody: { values: newRows }
+                });
+            }
+        } catch (error) {
+            console.error("Error deleting cash movement from Sheets:", error);
             throw error;
         }
     }

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { LayoutDashboard, Users, ShoppingCart, LogOut, Receipt, Image as ImageIcon, Package, Megaphone, BarChart3, Printer } from "lucide-react";
+import { LayoutDashboard, Users, ShoppingCart, LogOut, Receipt, Image as ImageIcon, Package, Megaphone, BarChart3, Printer, Wallet } from "lucide-react";
 import { db } from "@/lib/db";
 
 export default async function AdminLayout({
@@ -41,6 +41,13 @@ export default async function AdminLayout({
                         <Button variant="ghost" className="w-full justify-start text-zinc-300 hover:text-white hover:bg-zinc-800 rounded-xl">
                             <LayoutDashboard className="mr-2 h-4 w-4" />
                             Dashboard
+                        </Button>
+                    </Link>
+
+                    <Link href="/admin/caja">
+                        <Button variant="ghost" className="w-full justify-start text-zinc-300 hover:text-white hover:bg-zinc-800 rounded-xl">
+                            <Wallet className="mr-2 h-4 w-4 text-emerald-400" />
+                            Caja Diaria
                         </Button>
                     </Link>
 

@@ -1,7 +1,7 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { OrderItem } from "@/types";
+import { OrderItem, PaymentMethod } from "@/types";
 import { calculatePrintRateCost } from "@/lib/printing";
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "crypto";
@@ -15,11 +15,31 @@ export async function createOrder(
     options?: {
         skipStockCheck?: boolean;
         skipStockDeduction?: boolean;
+        paymentMethod?: PaymentMethod;
+        customerName?: string;
+        paidCash?: number;
+        paidDigital?: number;
     }
 ) {
     try {
         const skipStockCheck = options?.skipStockCheck ?? false;
         const skipStockDeduction = options?.skipStockDeduction ?? false;
+        const rawMethod = options?.paymentMethod;
+        const paymentMethod: PaymentMethod =
+            rawMethod === "DIGITAL" ? "DIGITAL" : rawMethod === "COMBINED" ? "COMBINED" : "CASH";
+        const customerName = options?.customerName?.trim() || "";
+        const paidCash =
+            options?.paidCash !== undefined
+                ? Math.max(0, Number(options.paidCash) || 0)
+                : paymentMethod === "DIGITAL"
+                ? 0
+                : total;
+        const paidDigital =
+            options?.paidDigital !== undefined
+                ? Math.max(0, Number(options.paidDigital) || 0)
+                : paymentMethod === "DIGITAL"
+                ? total
+                : 0;
 
         // 1. Validate Stock and Calculate Profit
         let totalProfit = 0;
@@ -98,10 +118,14 @@ export async function createOrder(
             id: crypto.randomUUID(),
             userId,
             userEmail,
+            customerName,
             items: itemsWithCost,
             total,
             profit: totalProfit,
             status: "PENDING",
+            paymentMethod,
+            paidCash,
+            paidDigital,
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString()
         });
@@ -149,6 +173,8 @@ export async function createOrder(
         }
 
         revalidatePath("/admin/orders");
+        revalidatePath("/admin/caja");
+        revalidatePath("/admin");
         revalidatePath("/"); // Stock update
         revalidatePath("/catalog"); // Stock update
 
@@ -156,5 +182,50 @@ export async function createOrder(
     } catch (error) {
         console.error("Order creation failed:", error);
         return { success: false, error: "Error interno del servidor." };
+    }
+}
+
+export async function addOrderPaymentAction(
+    orderId: string,
+    addCash: number,
+    addDigital: number
+) {
+    try {
+        const cashDelta = Math.max(0, Number(addCash) || 0);
+        const digitalDelta = Math.max(0, Number(addDigital) || 0);
+        if (cashDelta <= 0 && digitalDelta <= 0) {
+            return { success: false, error: "Ingresá un monto mayor a 0 en Efectivo o Digital." };
+        }
+
+        const orders = await db.getOrders();
+        const order = orders.find(o => o.id === orderId);
+        if (!order) {
+            return { success: false, error: "Pedido no encontrado." };
+        }
+
+        const newCash = (Number(order.paidCash) || 0) + cashDelta;
+        const newDigital = (Number(order.paidDigital) || 0) + digitalDelta;
+        const newMethod: PaymentMethod =
+            newCash > 0 && newDigital > 0
+                ? "COMBINED"
+                : newDigital > 0
+                ? "DIGITAL"
+                : "CASH";
+
+        await db.updateOrderPayment(orderId, newCash, newDigital, newMethod);
+
+        revalidatePath("/admin/orders");
+        revalidatePath("/admin/caja");
+        revalidatePath("/admin");
+
+        return {
+            success: true,
+            paidCash: newCash,
+            paidDigital: newDigital,
+            paymentMethod: newMethod,
+        };
+    } catch (error: any) {
+        console.error("Error adding payment to order:", error);
+        return { success: false, error: error?.message || "No se pudo registrar el pago." };
     }
 }

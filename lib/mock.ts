@@ -1,4 +1,4 @@
-import { DatabaseAdapter, Order, Product, User, Banner, PrintSupply, PrintRate } from "@/types";
+import { DatabaseAdapter, Order, Product, User, Banner, PrintSupply, PrintRate, CashMovement, PaymentMethod } from "@/types";
 import { DEFAULT_PRINT_SUPPLIES, DEFAULT_PRINT_RATES } from "./printing";
 
 // Initial Mock Data
@@ -79,6 +79,7 @@ let USERS: User[] = [
 let ORDERS: Order[] = [];
 let PRINT_SUPPLIES: PrintSupply[] = DEFAULT_PRINT_SUPPLIES.map(s => ({ ...s }));
 let PRINT_RATES: PrintRate[] = DEFAULT_PRINT_RATES.map(r => ({ ...r }));
+let CASH_MOVEMENTS: CashMovement[] = [];
 let BANNERS: Banner[] = [
     {
         id: "b1",
@@ -217,6 +218,17 @@ export const mockDb: DatabaseAdapter = {
         }
     },
 
+    async updateOrderPayment(orderId: string, paidCash: number, paidDigital: number, paymentMethod: PaymentMethod) {
+        await delay(100);
+        const order = ORDERS.find(o => o.id === orderId);
+        if (order) {
+            order.paidCash = paidCash;
+            order.paidDigital = paidDigital;
+            order.paymentMethod = paymentMethod;
+            order.updatedAt = new Date().toISOString();
+        }
+    },
+
     async getBanners() {
         await delay(50);
         return [...BANNERS].sort((a, b) => (a.order || 0) - (b.order || 0));
@@ -255,5 +267,20 @@ export const mockDb: DatabaseAdapter = {
     async savePrintRates(rates: PrintRate[]) {
         await delay(100);
         PRINT_RATES = rates.map(r => ({ ...r }));
+    },
+
+    async getCashMovements() {
+        await delay(50);
+        return CASH_MOVEMENTS.map(m => ({ ...m }));
+    },
+
+    async addCashMovement(movement: CashMovement) {
+        await delay(50);
+        CASH_MOVEMENTS.push({ ...movement });
+    },
+
+    async deleteCashMovement(id: string) {
+        await delay(50);
+        CASH_MOVEMENTS = CASH_MOVEMENTS.filter(m => m.id !== id);
     }
 };

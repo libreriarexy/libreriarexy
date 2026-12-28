@@ -63,7 +63,7 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ id:
                 <section className="mb-8">
                     <h3 className="text-xs font-bold uppercase text-gray-500 mb-2">Cliente</h3>
                     <div className="text-sm">
-                        <p className="font-bold text-lg">{user?.name || order.userEmail}</p>
+                        <p className="font-bold text-lg">{order.customerName || user?.name || order.userEmail}</p>
                         <p>{order.userEmail}</p>
                         <p className="mt-2">Condición IVA: Consumidor Final</p>
                     </div>
@@ -90,10 +90,30 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ id:
                     </tbody>
                 </table>
 
-                <footer className="flex justify-end border-t-2 border-black pt-4">
+                <footer className="flex justify-between items-end border-t-2 border-black pt-4">
+                    <div className="text-xs text-gray-600 space-y-0.5">
+                        {(() => {
+                            const hasSplit = order.paidCash !== undefined || order.paidDigital !== undefined;
+                            const paidCash = hasSplit ? Number(order.paidCash) || 0 : order.paymentMethod === "DIGITAL" ? 0 : order.total;
+                            const paidDigital = hasSplit ? Number(order.paidDigital) || 0 : order.paymentMethod === "DIGITAL" ? order.total : 0;
+                            const totalPaid = paidCash + paidDigital;
+                            const balance = Math.max(0, order.total - totalPaid);
+                            return (
+                                <>
+                                    {paidCash > 0 && <p>Pagado Efectivo: <strong>${Math.round(paidCash).toLocaleString("es-AR")}</strong></p>}
+                                    {paidDigital > 0 && <p>Pagado Digital / MP: <strong>${Math.round(paidDigital).toLocaleString("es-AR")}</strong></p>}
+                                    {balance > 0 && (
+                                        <p className="font-bold text-black mt-1">
+                                            SALDO PENDIENTE: ${Math.round(balance).toLocaleString("es-AR")}
+                                        </p>
+                                    )}
+                                </>
+                            );
+                        })()}
+                    </div>
                     <div className="text-right">
                         <p className="text-xs font-bold uppercase text-gray-500">Total a Pagar</p>
-                        <p className="text-3xl font-bold">${order.total.toLocaleString("es-AR")}</p>
+                        <p className="text-3xl font-bold">${Math.round(order.total).toLocaleString("es-AR")}</p>
                     </div>
                 </footer>
 

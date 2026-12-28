@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
-import { Product, OrderItem, User as DBUser, PrintSupply, PrintRate } from "@/types";
+import { Product, OrderItem, User as DBUser, PrintSupply, PrintRate, PaymentMethod } from "@/types";
 import { calculatePrintRateCost, calculateTierPrice, getTierForQuantity } from "@/lib/printing";
 import { createOrder } from "@/app/actions/orders";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,9 @@ import {
     ChevronDown,
     X,
     Percent,
-    TrendingUp
+    TrendingUp,
+    Banknote,
+    Smartphone
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast-simplified";
 
@@ -52,6 +54,9 @@ export function POSSystem({
     const [cart, setCart] = useState<POSItem[]>([]);
     const [loading, setLoading] = useState(false);
     const [docType, setDocType] = useState<DocumentType>("REMITO");
+    const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH");
+    const [paidCashInput, setPaidCashInput] = useState<string>("");
+    const [paidDigitalInput, setPaidDigitalInput] = useState<string>("");
     const [userSearch, setUserSearch] = useState("");
     const [selectedUser, setSelectedUser] = useState<DBUser | null>(null);
     const [isPrinting, setIsPrinting] = useState(false);
@@ -197,16 +202,31 @@ export function POSSystem({
     const estimatedProfit = total - totalCost;
     const estimatedProfitNoDiscount = subtotal - totalCost;
 
+    const effectivePaidCash =
+        paymentMethod === "COMBINED"
+            ? Math.max(0, parseFloat(paidCashInput) || 0)
+            : paymentMethod === "CASH"
+            ? total
+            : 0;
+    const effectivePaidDigital =
+        paymentMethod === "COMBINED"
+            ? Math.max(0, parseFloat(paidDigitalInput) || 0)
+            : paymentMethod === "DIGITAL"
+            ? total
+            : 0;
+    const effectiveTotalPaid = effectivePaidCash + effectivePaidDigital;
+    const pendingBalance = Math.max(0, total - effectiveTotalPaid);
+
     const handleProcess = async () => {
         if (cart.length === 0) return;
         setLoading(true);
 
         const userId = selectedUser?.id || "CONSUMIDOR_FINAL_LOCAL";
         const userEmail = selectedUser?.email || "anonimo@webrexy.com";
+        const customerName = selectedUser?.name || userSearch.trim() || "CONSUMIDOR FINAL";
 
-        // If it's a Budget (Presupuesto), we don't necessarily deduct stock in some systems,
-        // but the user's request says "descuente todo automáticamente del stock todo lo que este cargado en ese remito".
-        // For Note of Credit (Nota de Crédito), stock should probably go UP.
+        // If it's a Budget (Presupuesto), we don't deduct stock.
+        // For Note of Credit (Nota de Crédito), stock goes UP.
         const itemsToProcess = cart.map(item => ({
             ...item,
             quantity: docType === "NOTA_CREDITO" ? -item.quantity : item.quantity
@@ -219,18 +239,28 @@ export function POSSystem({
             userEmail,
             {
                 skipStockCheck: true,
-                skipStockDeduction: docType === "PRESUPUESTO"
+                skipStockDeduction: docType === "PRESUPUESTO",
+                paymentMethod,
+                customerName,
+                paidCash: docType === "PRESUPUESTO" ? 0 : effectivePaidCash,
+                paidDigital: docType === "PRESUPUESTO" ? 0 : effectivePaidDigital
             }
         );
 
         if (result.success) {
             toast({
                 title: `${docType} registrado`,
-                description: `Orden #${result.orderId?.slice(0, 8)} creada exitosamente.`
+                description:
+                    pendingBalance > 0 && docType !== "PRESUPUESTO"
+                        ? `Orden #${result.orderId?.slice(0, 8)} guardada (${customerName}). Saldo pendiente: $${Math.round(pendingBalance).toLocaleString("es-AR")}.`
+                        : `Orden #${result.orderId?.slice(0, 8)} creada exitosamente.`
             });
             setCart([]);
             setSelectedUser(null);
             setUserSearch("");
+            setPaidCashInput("");
+            setPaidDigitalInput("");
+            setPaymentMethod("CASH");
         } else {
             toast({ title: "Error", description: result.error || "No se pudo procesar la operación." });
         }
@@ -297,10 +327,91 @@ export function POSSystem({
                         {/* Selection Row: Client info */}
                         <div className="mt-10 print:mt-4 grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-8 print:gap-4 border-t border-white/10 pt-8 print:pt-3">
                             <div className="space-y-2">
-                                <p className="text-[10px] font-black text-[#facc15] uppercase tracking-[0.2em]">Condición de Venta</p>
-                                <div className="flex gap-2">
+                                <p className="text-[10px] font-black text-[#facc15] uppercase tracking-[0.2em]">Condición de Venta / Medio de Pago</p>
+                                <div className="flex flex-wrap gap-2 print:hidden">
+                                    <button
+                                        type="button"
+                                        onClick={() => setPaymentMethod("CASH")}
+                                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all cursor-pointer ${
+                                            paymentMethod === "CASH"
+                                                ? "bg-[#facc15] text-[#122241] shadow-md"
+                                                : "bg-white/10 text-white hover:bg-white/20"
+                                        }`}
+                                    >
+                                        <Banknote className="h-3.5 w-3.5" />
+                                        Efectivo
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setPaymentMethod("DIGITAL")}
+                                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all cursor-pointer ${
+                                            paymentMethod === "DIGITAL"
+                                                ? "bg-sky-400 text-[#122241] shadow-md"
+                                                : "bg-white/10 text-white hover:bg-white/20"
+                                        }`}
+                                    >
+                                        <Smartphone className="h-3.5 w-3.5" />
+                                        Digital / MP
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setPaymentMethod("COMBINED")}
+                                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all cursor-pointer ${
+                                            paymentMethod === "COMBINED"
+                                                ? "bg-emerald-400 text-[#122241] shadow-md"
+                                                : "bg-white/10 text-white hover:bg-white/20"
+                                        }`}
+                                    >
+                                        Combinado / Seña
+                                    </button>
+                                </div>
+                                {paymentMethod === "COMBINED" && (
+                                    <div className="mt-2 p-2.5 rounded-xl bg-white/10 border border-white/20 space-y-2 print:hidden">
+                                        <div className="grid grid-cols-2 gap-2">
+                                            <div>
+                                                <label className="text-[9px] font-black uppercase text-zinc-300">Pagado Efectivo ($)</label>
+                                                <Input
+                                                    type="number"
+                                                    step="any"
+                                                    min="0"
+                                                    value={paidCashInput}
+                                                    onChange={(e) => setPaidCashInput(e.target.value)}
+                                                    placeholder="0"
+                                                    className="h-8 bg-white text-[#122241] font-black text-xs rounded-lg mt-0.5"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="text-[9px] font-black uppercase text-sky-200">Pagado Digital / MP ($)</label>
+                                                <Input
+                                                    type="number"
+                                                    step="any"
+                                                    min="0"
+                                                    value={paidDigitalInput}
+                                                    onChange={(e) => setPaidDigitalInput(e.target.value)}
+                                                    placeholder="0"
+                                                    className="h-8 bg-white text-[#122241] font-black text-xs rounded-lg mt-0.5"
+                                                />
+                                            </div>
+                                        </div>
+                                        <div className="flex justify-between text-[10px] font-black">
+                                            <span className="text-emerald-300">Pagado: ${Math.round(effectiveTotalPaid).toLocaleString("es-AR")}</span>
+                                            <span className={pendingBalance > 0 ? "text-[#facc15]" : "text-emerald-300"}>
+                                                {pendingBalance > 0
+                                                    ? `Debe: $${Math.round(pendingBalance).toLocaleString("es-AR")}`
+                                                    : "✓ Pago Completo"}
+                                            </span>
+                                        </div>
+                                    </div>
+                                )}
+                                <div className="hidden print:flex gap-2">
                                     <span className="px-3 py-1 rounded-lg bg-[#facc15] text-[#122241] text-[10px] font-black uppercase">Consumidor Final</span>
-                                    <span className="px-3 py-1 rounded-lg bg-white/10 text-white text-[10px] font-black uppercase">Minorista</span>
+                                    <span className="px-3 py-1 rounded-lg bg-white/10 text-white text-[10px] font-black uppercase">
+                                        {paymentMethod === "DIGITAL"
+                                            ? "Digital / MP"
+                                            : paymentMethod === "COMBINED"
+                                            ? `Pagado $${Math.round(effectiveTotalPaid).toLocaleString("es-AR")}${pendingBalance > 0 ? ` · Resta $${Math.round(pendingBalance).toLocaleString("es-AR")}` : ""}`
+                                            : "Efectivo"}
+                                    </span>
                                 </div>
                             </div>
 

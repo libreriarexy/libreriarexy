@@ -1,17 +1,21 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, ShoppingBag, AlertCircle, ShoppingCart, ArrowUpRight, TrendingUp, Clock } from "lucide-react";
+import { Users, ShoppingBag, AlertCircle, ShoppingCart, ArrowUpRight, TrendingUp, Clock, Banknote, Smartphone, Wallet } from "lucide-react";
 import { db } from "@/lib/db";
+import { computeCashBalances } from "@/lib/cash";
 import Link from "next/link";
 import { EmailTestButton } from "@/components/admin/email-test-button";
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminDashboard() {
-    const [users, orders, products] = await Promise.all([
+    const [users, orders, products, cashMovements] = await Promise.all([
         db.getUsers(),
         db.getOrders(),
-        db.getProducts()
+        db.getProducts(),
+        db.getCashMovements()
     ]);
+
+    const balances = computeCashBalances(orders, cashMovements);
 
     const validOrders = orders.filter(o => o.status !== 'CANCELLED');
 
@@ -128,6 +132,44 @@ export default async function AdminDashboard() {
                     </Card>
                 </Link>
             </div>
+
+            {/* Saldo Real en Caja (Efectivo vs Digital / MP) */}
+            <Link href="/admin/caja" className="block group">
+                <div className="grid gap-4 md:grid-cols-3 bg-white p-5 rounded-[2rem] shadow-lg border border-zinc-100 group-hover:border-[#facc15] transition-all">
+                    <div className="flex items-center gap-3">
+                        <div className="h-11 w-11 rounded-2xl bg-green-100 text-green-700 flex items-center justify-center shrink-0">
+                            <Banknote className="h-5 w-5" />
+                        </div>
+                        <div>
+                            <p className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Caja Física (Efectivo)</p>
+                            <p className="text-xl font-black text-[#122241]">${Math.round(balances.cashBalance).toLocaleString("es-AR")}</p>
+                        </div>
+                    </div>
+                    <div className="flex items-center gap-3 md:border-x md:border-zinc-100 md:px-5">
+                        <div className="h-11 w-11 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                            <Smartphone className="h-5 w-5" />
+                        </div>
+                        <div>
+                            <p className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Caja Virtual (MP / Digital)</p>
+                            <p className="text-xl font-black text-sky-900">${Math.round(balances.digitalBalance).toLocaleString("es-AR")}</p>
+                        </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 md:pl-2">
+                        <div className="flex items-center gap-3">
+                            <div className="h-11 w-11 rounded-2xl bg-[#122241] text-[#facc15] flex items-center justify-center shrink-0">
+                                <Wallet className="h-5 w-5" />
+                            </div>
+                            <div>
+                                <p className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Total Real en Caja</p>
+                                <p className="text-xl font-black text-[#122241]">${Math.round(balances.totalBalance).toLocaleString("es-AR")}</p>
+                            </div>
+                        </div>
+                        <span className="text-xs font-black text-[#122241] group-hover:underline flex items-center gap-0.5 shrink-0">
+                            Gestionar <ArrowUpRight className="h-3.5 w-3.5" />
+                        </span>
+                    </div>
+                </div>
+            </Link>
 
             {/* Tarjetas de Métricas Clickables */}
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
