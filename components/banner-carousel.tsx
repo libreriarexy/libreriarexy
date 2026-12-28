@@ -20,7 +20,7 @@ const DEFAULT_BANNERS: Banner[] = [
     {
         id: "b2",
         imageUrl: "/images/banners/banner_escolar.png",
-        title: "Listas Escolares 2026",
+        title: "Listas Escolares 2027",
         description: "Traenos tu lista y llevate todo con un 15% de descuento. ¡Ahorrá tiempo y dinero!",
         buttonText: "Ver Promociones",
         link: "/catalog",

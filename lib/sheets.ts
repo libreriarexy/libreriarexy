@@ -16,7 +16,7 @@ const DEFAULT_BANNERS: Banner[] = [
     {
         id: "b2",
         imageUrl: "/images/banners/banner_escolar.png",
-        title: "Listas Escolares 2026",
+        title: "Listas Escolares 2027",
         description: "Traenos tu lista y llevate todo con un 15% de descuento. ¡Ahorrá tiempo y dinero!",
         buttonText: "Ver Promociones",
         link: "/catalog",
@@ -144,7 +144,7 @@ export const googleSheetsDb: DatabaseAdapter = {
             // Safer to just update based on the sheet's current value?
             // For now, simple update in sheet cell E (Col 4)
             const currentStock = products[index].stock;
-            const newStock = Math.max(0, currentStock + delta);
+            const newStock = currentStock + delta;
 
             await sheets.spreadsheets.values.update({
                 spreadsheetId: process.env.GOOGLE_SHEETS_ID,

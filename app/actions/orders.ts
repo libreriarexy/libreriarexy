@@ -10,16 +10,26 @@ export async function createOrder(
     items: OrderItem[],
     total: number,
     userId: string,
-    userEmail: string
+    userEmail: string,
+    options?: {
+        skipStockCheck?: boolean;
+        skipStockDeduction?: boolean;
+    }
 ) {
     try {
+        const skipStockCheck = options?.skipStockCheck ?? false;
+        const skipStockDeduction = options?.skipStockDeduction ?? false;
+
         // 1. Validate Stock and Calculate Profit
         let totalProfit = 0;
         const itemsWithCost: OrderItem[] = [];
 
         for (const item of items) {
             const product = await db.getProduct(item.productId);
-            if (!product || product.stock < item.quantity) {
+            if (!product) {
+                return { success: false, error: `Producto no encontrado: ${item.productName}` };
+            }
+            if (!skipStockCheck && product.stock < item.quantity) {
                 return { success: false, error: `Stock insuficiente para ${item.productName}` };
             }
 
@@ -33,11 +43,13 @@ export async function createOrder(
             });
         }
 
-        // 2. Deduct Stock
-        for (const item of items) {
-            const ok = await db.updateStock(item.productId, -item.quantity);
-            if (!ok) {
-                return { success: false, error: "Error al actualizar stock al momento de pagar." };
+        // 2. Deduct Stock (unless it's a Presupuesto)
+        if (!skipStockDeduction) {
+            for (const item of items) {
+                const ok = await db.updateStock(item.productId, -item.quantity);
+                if (!ok) {
+                    return { success: false, error: "Error al actualizar stock al momento de pagar." };
+                }
             }
         }
 

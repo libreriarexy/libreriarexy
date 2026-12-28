@@ -13,11 +13,42 @@ export default async function AdminDashboard() {
         db.getProducts()
     ]);
 
+    const validOrders = orders.filter(o => o.status !== 'CANCELLED');
+
+    // Fecha actual en hora Argentina para resetear caja diaria y mensual correctamente
+    const toArgentinaKey = (iso: string) => {
+        const date = new Date(iso);
+        if (isNaN(date.getTime())) return { dayKey: "", monthKey: "" };
+        const parts = new Intl.DateTimeFormat("en-CA", {
+            timeZone: "America/Argentina/Buenos_Aires",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit"
+        }).formatToParts(date);
+        const y = parts.find(p => p.type === "year")?.value || "";
+        const m = parts.find(p => p.type === "month")?.value || "";
+        const d = parts.find(p => p.type === "day")?.value || "";
+        return { dayKey: `${y}-${m}-${d}`, monthKey: `${y}-${m}` };
+    };
+
+    const nowKey = toArgentinaKey(new Date().toISOString());
+    const currentMonthLabel = new Intl.DateTimeFormat("es-AR", {
+        timeZone: "America/Argentina/Buenos_Aires",
+        month: "long",
+        year: "numeric"
+    }).format(new Date());
+
+    const dailyOrders = validOrders.filter(o => toArgentinaKey(o.createdAt).dayKey === nowKey.dayKey);
+    const dailyTotal = dailyOrders.reduce((acc, o) => acc + (o.total || 0), 0);
+    const dailyProfit = dailyOrders.reduce((acc, o) => acc + (o.profit || 0), 0);
+
+    const monthlyOrders = validOrders.filter(o => toArgentinaKey(o.createdAt).monthKey === nowKey.monthKey);
+    const monthlyTotal = monthlyOrders.reduce((acc, o) => acc + (o.total || 0), 0);
+    const monthlyProfit = monthlyOrders.reduce((acc, o) => acc + (o.profit || 0), 0);
+
     const pendingOrders = orders.filter(o => o.status === 'PENDING').length;
     const outOfStock = products.filter(p => (p.stock || 0) <= 0).length;
-    const totalProfit = orders
-        .filter(o => o.status !== 'CANCELLED')
-        .reduce((acc, current) => acc + (current.profit || 0), 0);
+    const totalProfit = validOrders.reduce((acc, current) => acc + (current.profit || 0), 0);
 
     const pendingUsers = users.filter(u => !u.approved || u.role === 'PENDING').length;
 
@@ -36,6 +67,66 @@ export default async function AdminDashboard() {
                 <div className="flex items-center gap-3">
                     <EmailTestButton />
                 </div>
+            </div>
+
+            {/* Caja Diaria y Caja Mensual */}
+            <div className="grid gap-6 md:grid-cols-2">
+                {/* Caja del Día */}
+                <Card className="rounded-[2.5rem] border-none shadow-xl bg-[#122241] text-white overflow-hidden relative">
+                    <div className="absolute top-0 right-0 w-40 h-40 bg-[#facc15]/10 rounded-full blur-3xl -mr-16 -mt-16"></div>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
+                        <CardTitle className="text-[11px] font-black uppercase tracking-[0.2em] text-[#facc15]">
+                            Caja del Día (Hoy)
+                        </CardTitle>
+                        <span className="text-[10px] font-black uppercase tracking-wider bg-white/10 px-2.5 py-1 rounded-full text-zinc-200">
+                            {dailyOrders.length} {dailyOrders.length === 1 ? "venta" : "ventas"}
+                        </span>
+                    </CardHeader>
+                    <CardContent className="relative z-10 space-y-3">
+                        <div>
+                            <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">Total ingresado hoy</p>
+                            <div className="text-4xl font-black text-white">
+                                ${Math.round(dailyTotal).toLocaleString("es-AR")}
+                            </div>
+                        </div>
+                        <div className="pt-3 border-t border-white/10 flex items-center justify-between">
+                            <span className="text-[10px] font-black uppercase tracking-widest text-zinc-300">Ganancia limpia hoy</span>
+                            <span className="text-xl font-black text-green-400">
+                                ${Math.round(dailyProfit).toLocaleString("es-AR")}
+                            </span>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                {/* Caja del Mes */}
+                <Link href="/admin/reportes" className="block group">
+                    <Card className="rounded-[2.5rem] border-none shadow-xl bg-white overflow-hidden relative transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-2xl cursor-pointer h-full">
+                        <div className="absolute top-0 right-0 w-40 h-40 bg-green-500/5 rounded-full blur-3xl -mr-16 -mt-16"></div>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
+                            <CardTitle className="text-[11px] font-black uppercase tracking-[0.2em] text-[#122241] flex items-center gap-1.5">
+                                Caja del Mes ({currentMonthLabel})
+                                <ArrowUpRight className="h-3.5 w-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-green-600" />
+                            </CardTitle>
+                            <span className="text-[10px] font-black uppercase tracking-wider bg-zinc-100 px-2.5 py-1 rounded-full text-[#122241]">
+                                {monthlyOrders.length} {monthlyOrders.length === 1 ? "venta" : "ventas"}
+                            </span>
+                        </CardHeader>
+                        <CardContent className="relative z-10 space-y-3">
+                            <div>
+                                <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">Total ingresado en el mes</p>
+                                <div className="text-4xl font-black text-[#122241]">
+                                    ${Math.round(monthlyTotal).toLocaleString("es-AR")}
+                                </div>
+                            </div>
+                            <div className="pt-3 border-t border-zinc-100 flex items-center justify-between">
+                                <span className="text-[10px] font-black uppercase tracking-widest text-zinc-500">Ganancia limpia del mes</span>
+                                <span className="text-xl font-black text-green-600">
+                                    ${Math.round(monthlyProfit).toLocaleString("es-AR")}
+                                </span>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </Link>
             </div>
 
             {/* Tarjetas de Métricas Clickables */}

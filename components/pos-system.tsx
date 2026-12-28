@@ -64,10 +64,6 @@ export function POSSystem({ products, users }: { products: Product[], users: DBU
     const addToCart = (product: Product) => {
         const existing = cart.find(item => item.productId === product.id);
         if (existing) {
-            if (existing.quantity >= product.stock && docType !== "NOTA_CREDITO") {
-                toast({ title: "Sin stock", description: "No hay más unidades disponibles." });
-                return;
-            }
             setCart(cart.map(item =>
                 item.productId === product.id
                     ? { ...item, quantity: item.quantity + 1 }
@@ -88,20 +84,22 @@ export function POSSystem({ products, users }: { products: Product[], users: DBU
     };
 
     const updateQuantity = (id: string, qty: number) => {
-        const product = products.find(p => p.id === id);
-        if (!product) return;
-
         const newQty = Math.max(0, qty);
-        if (newQty > product.stock && docType !== "NOTA_CREDITO") {
-            toast({ title: "Stock insuficiente", description: `Solo hay ${product.stock} disponibles.` });
-            return;
-        }
 
         if (newQty === 0) {
             setCart(cart.filter(item => item.productId !== id));
         } else {
             setCart(cart.map(item => item.productId === id ? { ...item, quantity: newQty } : item));
         }
+    };
+
+    const updateItemName = (id: string, productName: string) => {
+        setCart(cart.map(item => item.productId === id ? { ...item, productName } : item));
+    };
+
+    const updateItemPrice = (id: string, price: number) => {
+        const validPrice = isNaN(price) ? 0 : Math.max(0, price);
+        setCart(cart.map(item => item.productId === id ? { ...item, priceAtPurchase: validPrice } : item));
     };
 
     const subtotal = cart.reduce((acc, item) => acc + (item.priceAtPurchase * item.quantity), 0);
@@ -131,7 +129,11 @@ export function POSSystem({ products, users }: { products: Product[], users: DBU
             itemsToProcess.map(({ stock, cost, ...rest }) => rest),
             total,
             userId,
-            userEmail
+            userEmail,
+            {
+                skipStockCheck: true,
+                skipStockDeduction: docType === "PRESUPUESTO"
+            }
         );
 
         if (result.success) {
@@ -159,11 +161,11 @@ export function POSSystem({ products, users }: { products: Product[], users: DBU
                 <div className="bg-white rounded-[2.5rem] shadow-2xl border border-zinc-100 overflow-hidden print:shadow-none print:border-none print-section relative">
 
                     {/* Header: Document Type and Basic Info */}
-                    <div className="bg-[#122241] p-8 text-white relative">
+                    <div className="bg-[#122241] p-8 print:p-4 text-white relative">
                         {/* Watermark/Background Decoration */}
-                        <div className="absolute top-0 right-0 w-64 h-64 bg-[#facc15]/5 rounded-full blur-3xl -mr-32 -mt-32"></div>
+                        <div className="absolute top-0 right-0 w-64 h-64 bg-[#facc15]/5 rounded-full blur-3xl -mr-32 -mt-32 print:hidden"></div>
 
-                        <div className="flex flex-col md:flex-row justify-between items-start gap-6 relative z-10">
+                        <div className="flex flex-col md:flex-row print:flex-row justify-between items-start print:items-center gap-6 print:gap-4 relative z-10">
                             <div className="space-y-4 w-full md:w-auto">
                                 <div className="flex items-center gap-3">
                                     <div className="h-10 w-10 rounded-xl bg-[#facc15] flex items-center justify-center text-[#122241] shadow-lg">
@@ -190,7 +192,12 @@ export function POSSystem({ products, users }: { products: Product[], users: DBU
                                 </div>
                             </div>
 
-                            <div className="text-right space-y-1 w-full md:w-auto">
+                            <div className="text-right space-y-1 w-full md:w-auto flex flex-col items-end">
+                                <img
+                                    src="/logo-rexy.png"
+                                    alt="Librería Rexy"
+                                    className="h-12 md:h-14 w-auto object-contain mb-1"
+                                />
                                 <h3 className="text-[#facc15] font-black text-xl uppercase tracking-tighter">Librería Rexy</h3>
                                 <p className="text-zinc-400 text-xs font-bold uppercase tracking-widest">Nro de Control: #881-{Math.floor(Math.random() * 10000)}</p>
                                 <div className="flex items-center justify-end gap-2 text-zinc-300 text-xs mt-2 bg-white/5 py-1 px-3 rounded-full inline-flex">
@@ -201,7 +208,7 @@ export function POSSystem({ products, users }: { products: Product[], users: DBU
                         </div>
 
                         {/* Selection Row: Client info */}
-                        <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-8 border-t border-white/10 pt-8">
+                        <div className="mt-10 print:mt-4 grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-8 print:gap-4 border-t border-white/10 pt-8 print:pt-3">
                             <div className="space-y-2">
                                 <p className="text-[10px] font-black text-[#facc15] uppercase tracking-[0.2em]">Condición de Venta</p>
                                 <div className="flex gap-2">
@@ -311,7 +318,7 @@ export function POSSystem({ products, users }: { products: Product[], users: DBU
                     </div>
 
                     {/* Table Section */}
-                    <div className="p-0 overflow-x-auto min-h-[300px]">
+                    <div className="p-0 overflow-x-auto min-h-[300px] print:min-h-0">
                         <table className="w-full text-left border-collapse">
                             <thead className="bg-zinc-50 border-b border-zinc-100">
                                 <tr>
@@ -352,7 +359,13 @@ export function POSSystem({ products, users }: { products: Product[], users: DBU
                                                     />
                                                 </td>
                                                 <td className="px-8 py-5 font-bold text-[#122241] min-w-[300px] uppercase text-xs">
-                                                    {item.productName}
+                                                    <input
+                                                        type="text"
+                                                        value={item.productName}
+                                                        onChange={(e) => updateItemName(item.productId, e.target.value)}
+                                                        className="w-full bg-transparent border border-transparent hover:border-zinc-200 focus:border-[#facc15] focus:bg-white rounded-lg px-2 py-1 -mx-2 font-bold text-[#122241] uppercase text-xs focus:outline-none transition-colors print:border-none print:p-0 print:m-0"
+                                                        title="Hacé clic para editar el nombre/descripción en este comprobante"
+                                                    />
                                                 </td>
                                                 <td className="px-8 py-5 text-right print:hidden">
                                                     <div className="text-xs font-bold text-zinc-500">
@@ -360,7 +373,21 @@ export function POSSystem({ products, users }: { products: Product[], users: DBU
                                                     </div>
                                                 </td>
                                                 <td className="px-8 py-5 text-zinc-500 font-bold text-sm text-right">
-                                                    ${item.priceAtPurchase.toLocaleString("es-AR")}
+                                                    <div className="inline-flex items-center justify-end gap-0.5 print:hidden">
+                                                        <span className="text-zinc-400 text-xs">$</span>
+                                                        <input
+                                                            type="number"
+                                                            min="0"
+                                                            step="any"
+                                                            value={item.priceAtPurchase}
+                                                            onChange={(e) => updateItemPrice(item.productId, parseFloat(e.target.value))}
+                                                            className="w-24 bg-transparent border border-transparent hover:border-zinc-200 focus:border-[#facc15] focus:bg-white rounded-lg px-2 py-1 text-right font-bold text-[#122241] text-sm focus:outline-none transition-colors"
+                                                            title="Hacé clic para editar el precio unitario en este comprobante"
+                                                        />
+                                                    </div>
+                                                    <span className="hidden print:inline">
+                                                        ${item.priceAtPurchase.toLocaleString("es-AR")}
+                                                    </span>
                                                 </td>
                                                 <td className="px-8 py-5 text-right print:hidden">
                                                     <div className="space-y-0.5">
@@ -398,7 +425,7 @@ export function POSSystem({ products, users }: { products: Product[], users: DBU
 
                     {/* Footer Totals */}
                     {/* Footer Totals */}
-                    <div className="p-10 bg-zinc-50 border-t flex flex-col md:flex-row justify-between items-start gap-8">
+                    <div className="p-10 print:p-4 bg-zinc-50 border-t flex flex-col md:flex-row print:flex-row justify-between items-start gap-8 print:gap-4">
                         {/* Admin Margin Analysis */}
                         <div className="flex-1 space-y-3 print:hidden">
                             <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-[#122241]/40 mb-4">
@@ -575,7 +602,7 @@ export function POSSystem({ products, users }: { products: Product[], users: DBU
                         </li>
                         <li className="flex gap-2">
                             <span className="text-[#facc15]">•</span>
-                            <span>Las cantidades se descuentan del stock al confirmar.</span>
+                            <span>En Remito se descuenta del stock (permite quedar en negativo). En Presupuesto NO se descuenta stock.</span>
                         </li>
                     </ul>
                 </div>
