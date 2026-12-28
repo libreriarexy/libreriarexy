@@ -1,5 +1,6 @@
-import { DatabaseAdapter, Product, User, Order, Banner } from "@/types";
+import { DatabaseAdapter, Product, User, Order, Banner, PrintSupply, PrintRate } from "@/types";
 import { google } from "googleapis";
+import { DEFAULT_PRINT_SUPPLIES, DEFAULT_PRINT_RATES } from "./printing";
 
 const DEFAULT_BANNERS: Banner[] = [
     {
@@ -671,6 +672,266 @@ export const googleSheetsDb: DatabaseAdapter = {
             }
         } catch (error) {
             console.error("Error deleting banner in Sheets:", error);
+            throw error;
+        }
+    },
+
+    // --- Tintas, Hojas e Impresiones ---
+    // Hoja: 'InsumosImpresion'
+    // A: ID, B: Tipo, C: ColorTinta, D: Nombre, E: CostoPack, F: HojasPorPack, G: MargenVenta, H: PackProductID, I: UnitProductID, J: VendeSuelta, K: Activo
+    async getPrintSupplies(): Promise<PrintSupply[]> {
+        try {
+            const auth = getAuth();
+            const sheets = google.sheets({ version: 'v4', auth });
+            const spreadsheetId = process.env.GOOGLE_SHEETS_ID;
+            const range = 'InsumosImpresion!A2:K';
+
+            let response;
+            try {
+                response = await sheets.spreadsheets.values.get({ spreadsheetId, range });
+            } catch {
+                console.log("Hoja InsumosImpresion no encontrada, creándola con valores por defecto...");
+                try {
+                    await sheets.spreadsheets.batchUpdate({
+                        spreadsheetId,
+                        requestBody: {
+                            requests: [{ addSheet: { properties: { title: 'InsumosImpresion' } } }]
+                        }
+                    });
+                    const headers = [
+                        'ID', 'Tipo', 'ColorTinta', 'Nombre', 'CostoPack', 'HojasPorPack',
+                        'MargenVenta', 'PackProductID', 'UnitProductID', 'VendeSuelta', 'Activo'
+                    ];
+                    const defaultRows = DEFAULT_PRINT_SUPPLIES.map(s => [
+                        s.id, s.type, s.inkColor || '', s.name, s.packCost, s.unitsPerPack,
+                        s.saleMarkup, s.packProductId || '', s.unitProductId || '',
+                        s.sellUnit ? 'TRUE' : 'FALSE', s.active ? 'TRUE' : 'FALSE'
+                    ]);
+                    await sheets.spreadsheets.values.update({
+                        spreadsheetId,
+                        range: 'InsumosImpresion!A1:K',
+                        valueInputOption: 'USER_ENTERED',
+                        requestBody: { values: [headers, ...defaultRows] }
+                    });
+                } catch (createErr) {
+                    console.warn("No se pudo crear automáticamente la hoja InsumosImpresion:", createErr);
+                }
+                return DEFAULT_PRINT_SUPPLIES.map(s => ({ ...s }));
+            }
+
+            const rows = response.data.values;
+            if (!rows || rows.length === 0) return DEFAULT_PRINT_SUPPLIES.map(s => ({ ...s }));
+
+            return rows
+                .filter(row => row[0] || row[3])
+                .map((row): PrintSupply => ({
+                    id: (row[0] || crypto.randomUUID()).toString().trim(),
+                    type: ((row[1] || 'PAPER').toString().trim().toUpperCase() === 'INK' ? 'INK' : 'PAPER'),
+                    inkColor: ((row[2] || '').toString().trim().toUpperCase()) as any,
+                    name: (row[3] || 'Sin Nombre').toString().trim(),
+                    packCost: parseSheetsNumber(row[4]),
+                    unitsPerPack: Math.max(1, parseSheetsNumber(row[5]) || 1),
+                    saleMarkup: parseSheetsNumber(row[6]),
+                    packProductId: (row[7] || '').toString().trim(),
+                    unitProductId: (row[8] || '').toString().trim(),
+                    sellUnit: (row[9] || 'FALSE').toString().trim().toUpperCase() === 'TRUE',
+                    active: (row[10] || 'TRUE').toString().trim().toUpperCase() !== 'FALSE',
+                }));
+        } catch (error) {
+            console.error("Error fetching print supplies from Sheets:", error);
+            return DEFAULT_PRINT_SUPPLIES.map(s => ({ ...s }));
+        }
+    },
+
+    async savePrintSupplies(supplies: PrintSupply[]): Promise<void> {
+        try {
+            const auth = getAuth();
+            const sheets = google.sheets({ version: 'v4', auth });
+            const spreadsheetId = process.env.GOOGLE_SHEETS_ID;
+
+            // Ensure sheet exists
+            try {
+                await sheets.spreadsheets.values.get({ spreadsheetId, range: 'InsumosImpresion!A1:A1' });
+            } catch {
+                await sheets.spreadsheets.batchUpdate({
+                    spreadsheetId,
+                    requestBody: {
+                        requests: [{ addSheet: { properties: { title: 'InsumosImpresion' } } }]
+                    }
+                });
+            }
+
+            await sheets.spreadsheets.values.clear({
+                spreadsheetId,
+                range: 'InsumosImpresion!A1:K'
+            });
+
+            const headers = [
+                'ID', 'Tipo', 'ColorTinta', 'Nombre', 'CostoPack', 'HojasPorPack',
+                'MargenVenta', 'PackProductID', 'UnitProductID', 'VendeSuelta', 'Activo'
+            ];
+            const rows = supplies.map(s => [
+                s.id || crypto.randomUUID(),
+                s.type,
+                s.inkColor || '',
+                s.name,
+                s.packCost ?? 0,
+                Math.max(1, s.unitsPerPack ?? 1),
+                s.saleMarkup ?? 70,
+                s.packProductId || '',
+                s.unitProductId || '',
+                s.sellUnit ? 'TRUE' : 'FALSE',
+                s.active ? 'TRUE' : 'FALSE'
+            ]);
+
+            await sheets.spreadsheets.values.update({
+                spreadsheetId,
+                range: 'InsumosImpresion!A1:K',
+                valueInputOption: 'USER_ENTERED',
+                requestBody: { values: [headers, ...rows] }
+            });
+        } catch (error) {
+            console.error("Error saving print supplies to Sheets:", error);
+            throw error;
+        }
+    },
+
+    // Hoja: 'TarifasImpresion'
+    // A: ID, B: Grupo, C: Nombre, D: PaperSupplyID, E: InkMode, F: BwYield, G: ColorYield, H: BlackInColorRatio, I: Sides, J: CoverageMultiplier, K: MarginX1, L: MarginX10, M: MarginX50, N: MarginX130, O: Activo
+    async getPrintRates(): Promise<PrintRate[]> {
+        const parseNullable = (val: any): number | null => {
+            if (val === undefined || val === null) return null;
+            const str = val.toString().trim();
+            if (str === '' || str === '-') return null;
+            return parseSheetsNumber(str);
+        };
+
+        try {
+            const auth = getAuth();
+            const sheets = google.sheets({ version: 'v4', auth });
+            const spreadsheetId = process.env.GOOGLE_SHEETS_ID;
+            const range = 'TarifasImpresion!A2:O';
+
+            let response;
+            try {
+                response = await sheets.spreadsheets.values.get({ spreadsheetId, range });
+            } catch {
+                console.log("Hoja TarifasImpresion no encontrada, creándola con valores por defecto...");
+                try {
+                    await sheets.spreadsheets.batchUpdate({
+                        spreadsheetId,
+                        requestBody: {
+                            requests: [{ addSheet: { properties: { title: 'TarifasImpresion' } } }]
+                        }
+                    });
+                    const headers = [
+                        'ID', 'Grupo', 'Nombre', 'PaperSupplyID', 'InkMode', 'BwYield', 'ColorYield',
+                        'BlackInColorRatio', 'Sides', 'CoverageMultiplier',
+                        'MarginX1', 'MarginX10', 'MarginX50', 'MarginX130', 'Activo'
+                    ];
+                    const defaultRows = DEFAULT_PRINT_RATES.map(r => [
+                        r.id, r.group, r.name, r.paperSupplyId, r.inkMode, r.bwYield, r.colorYield,
+                        r.blackInColorRatio, r.sides, r.coverageMultiplier,
+                        r.marginX1 ?? '', r.marginX10 ?? '', r.marginX50 ?? '', r.marginX130 ?? '',
+                        r.active ? 'TRUE' : 'FALSE'
+                    ]);
+                    await sheets.spreadsheets.values.update({
+                        spreadsheetId,
+                        range: 'TarifasImpresion!A1:O',
+                        valueInputOption: 'USER_ENTERED',
+                        requestBody: { values: [headers, ...defaultRows] }
+                    });
+                } catch (createErr) {
+                    console.warn("No se pudo crear automáticamente la hoja TarifasImpresion:", createErr);
+                }
+                return DEFAULT_PRINT_RATES.map(r => ({ ...r }));
+            }
+
+            const rows = response.data.values;
+            if (!rows || rows.length === 0) return DEFAULT_PRINT_RATES.map(r => ({ ...r }));
+
+            return rows
+                .filter(row => row[0] || row[2])
+                .map((row): PrintRate => {
+                    const rawMode = (row[4] || 'BW').toString().trim().toUpperCase();
+                    const inkMode = (rawMode === 'COLOR' || rawMode === 'PHOTO_CMYK' ? rawMode : 'BW') as PrintRate['inkMode'];
+                    return {
+                        id: (row[0] || crypto.randomUUID()).toString().trim(),
+                        group: (row[1] || 'PAPELES ESPECIALES').toString().trim(),
+                        name: (row[2] || 'Sin Nombre').toString().trim(),
+                        paperSupplyId: (row[3] || 'paper_a4').toString().trim(),
+                        inkMode,
+                        bwYield: Math.max(1, parseSheetsNumber(row[5]) || 4500),
+                        colorYield: Math.max(1, parseSheetsNumber(row[6]) || 7500),
+                        blackInColorRatio: parseSheetsNumber(row[7]),
+                        sides: Math.max(1, parseSheetsNumber(row[8]) || 1),
+                        coverageMultiplier: Math.max(1, parseSheetsNumber(row[9]) || 1),
+                        marginX1: parseNullable(row[10]),
+                        marginX10: parseNullable(row[11]),
+                        marginX50: parseNullable(row[12]),
+                        marginX130: parseNullable(row[13]),
+                        active: (row[14] || 'TRUE').toString().trim().toUpperCase() !== 'FALSE',
+                    };
+                });
+        } catch (error) {
+            console.error("Error fetching print rates from Sheets:", error);
+            return DEFAULT_PRINT_RATES.map(r => ({ ...r }));
+        }
+    },
+
+    async savePrintRates(rates: PrintRate[]): Promise<void> {
+        try {
+            const auth = getAuth();
+            const sheets = google.sheets({ version: 'v4', auth });
+            const spreadsheetId = process.env.GOOGLE_SHEETS_ID;
+
+            try {
+                await sheets.spreadsheets.values.get({ spreadsheetId, range: 'TarifasImpresion!A1:A1' });
+            } catch {
+                await sheets.spreadsheets.batchUpdate({
+                    spreadsheetId,
+                    requestBody: {
+                        requests: [{ addSheet: { properties: { title: 'TarifasImpresion' } } }]
+                    }
+                });
+            }
+
+            await sheets.spreadsheets.values.clear({
+                spreadsheetId,
+                range: 'TarifasImpresion!A1:O'
+            });
+
+            const headers = [
+                'ID', 'Grupo', 'Nombre', 'PaperSupplyID', 'InkMode', 'BwYield', 'ColorYield',
+                'BlackInColorRatio', 'Sides', 'CoverageMultiplier',
+                'MarginX1', 'MarginX10', 'MarginX50', 'MarginX130', 'Activo'
+            ];
+            const rows = rates.map(r => [
+                r.id || crypto.randomUUID(),
+                r.group,
+                r.name,
+                r.paperSupplyId,
+                r.inkMode,
+                r.bwYield,
+                r.colorYield,
+                r.blackInColorRatio,
+                r.sides,
+                r.coverageMultiplier,
+                r.marginX1 === null || r.marginX1 === undefined ? '' : r.marginX1,
+                r.marginX10 === null || r.marginX10 === undefined ? '' : r.marginX10,
+                r.marginX50 === null || r.marginX50 === undefined ? '' : r.marginX50,
+                r.marginX130 === null || r.marginX130 === undefined ? '' : r.marginX130,
+                r.active ? 'TRUE' : 'FALSE'
+            ]);
+
+            await sheets.spreadsheets.values.update({
+                spreadsheetId,
+                range: 'TarifasImpresion!A1:O',
+                valueInputOption: 'USER_ENTERED',
+                requestBody: { values: [headers, ...rows] }
+            });
+        } catch (error) {
+            console.error("Error saving print rates to Sheets:", error);
             throw error;
         }
     }

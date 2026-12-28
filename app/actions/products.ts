@@ -2,6 +2,7 @@
 
 import { db } from "@/lib/db";
 import { Product } from "@/types";
+import { getManagedProductIds } from "@/lib/printing";
 import { revalidatePath } from "next/cache";
 
 export async function createProductAction(formData: FormData) {
@@ -48,12 +49,32 @@ export async function createProductAction(formData: FormData) {
 
 export async function updateProductAction(id: string, formData: FormData) {
     try {
+        const supplies = await db.getPrintSupplies();
+        const managedIds = getManagedProductIds(supplies);
+        const imageUrl = (formData.get("imageUrl") as string)?.trim() || "";
+
+        if (managedIds.has(id)) {
+            const existing = await db.getProduct(id);
+            if (!existing) {
+                return { success: false, error: "Producto no encontrado." };
+            }
+            await db.updateProduct({
+                ...existing,
+                imageUrl,
+            });
+
+            revalidatePath("/admin/productos");
+            revalidatePath("/admin/facturero");
+            revalidatePath("/catalog");
+            revalidatePath("/");
+            return { success: true, imageOnly: true };
+        }
+
         const name = (formData.get("name") as string)?.trim();
         const category = (formData.get("category") as string)?.trim() || "General";
         const price = parseFloat(formData.get("price") as string) || 0;
         const cost = parseFloat(formData.get("cost") as string) || 0;
         const stock = parseInt(formData.get("stock") as string) || 0;
-        const imageUrl = (formData.get("imageUrl") as string)?.trim() || "";
         const description = (formData.get("description") as string)?.trim() || "";
         const active = formData.get("active") === "true";
         const tag = (formData.get("tag") as string)?.trim() || "";
@@ -158,6 +179,14 @@ export async function toggleProductActiveAction(id: string, active: boolean) {
 
 export async function deleteProductAction(id: string) {
     try {
+        const supplies = await db.getPrintSupplies();
+        if (getManagedProductIds(supplies).has(id)) {
+            return {
+                success: false,
+                error: "Este producto se gestiona desde la pestaña Tintas y Hojas y no puede eliminarse desde acá.",
+            };
+        }
+
         await db.deleteProduct(id);
 
         revalidatePath("/admin/productos");

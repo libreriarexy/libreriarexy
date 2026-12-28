@@ -2,7 +2,8 @@ import { db } from "@/lib/db";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
-import { Printer } from "lucide-react";
+import { ArrowLeft, Printer } from "lucide-react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { PrintButton } from "@/components/print-button"; // Client component
 
@@ -31,7 +32,13 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ id:
     return (
         <div className="min-h-screen bg-white text-black p-8 max-w-2xl mx-auto print:p-0 print:max-w-none">
             {/* Action Bar - Hidden on Print */}
-            <div className="mb-8 flex justify-end print:hidden">
+            <div className="mb-8 flex items-center justify-between gap-4 print:hidden">
+                <Button asChild variant="outline" className="gap-2 font-bold">
+                    <Link href={isAdmin ? "/admin/orders" : "/profile"}>
+                        <ArrowLeft className="h-4 w-4" />
+                        {isAdmin ? "Volver a Pedidos" : "Volver a Mi Cuenta"}
+                    </Link>
+                </Button>
                 <PrintButton />
             </div>
 

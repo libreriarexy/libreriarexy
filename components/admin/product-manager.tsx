@@ -25,15 +25,21 @@ import {
     Minus,
     X,
     TrendingUp,
-    Filter
+    Filter,
+    Lock,
+    Image as ImageIcon,
+    Printer
 } from "lucide-react";
+import Link from "next/link";
 
 interface ProductManagerProps {
     initialProducts: Product[];
     alertCounts?: Record<string, number>;
+    managedProductIds?: string[];
 }
 
-export function ProductManager({ initialProducts, alertCounts = {} }: ProductManagerProps) {
+export function ProductManager({ initialProducts, alertCounts = {}, managedProductIds = [] }: ProductManagerProps) {
+    const managedSet = useMemo(() => new Set(managedProductIds), [managedProductIds]);
     const [products, setProducts] = useState<Product[]>(initialProducts);
     const [searchTerm, setSearchTerm] = useState("");
     const [stockFilter, setStockFilter] = useState<"ALL" | "IN_STOCK" | "OUT_OF_STOCK">("ALL");
@@ -156,21 +162,30 @@ export function ProductManager({ initialProducts, alertCounts = {} }: ProductMan
         setLoading(false);
 
         if (res.success) {
-            const updated: Product = {
-                ...editingProduct,
-                name: formData.get("name") as string,
-                category: (formData.get("category") as string) || "General",
-                price: parseFloat(formData.get("price") as string) || 0,
-                cost: parseFloat(formData.get("cost") as string) || 0,
-                stock: parseInt(formData.get("stock") as string) || 0,
-                imageUrl: (formData.get("imageUrl") as string) || "",
-                description: (formData.get("description") as string) || "",
-                active: formData.get("active") === "true",
-                tag: (formData.get("tag") as string)?.trim() || ""
-            };
+            const isLocked = managedSet.has(editingProduct.id);
+            const updated: Product = isLocked
+                ? {
+                    ...editingProduct,
+                    imageUrl: (formData.get("imageUrl") as string) || "",
+                }
+                : {
+                    ...editingProduct,
+                    name: formData.get("name") as string,
+                    category: (formData.get("category") as string) || "General",
+                    price: parseFloat(formData.get("price") as string) || 0,
+                    cost: parseFloat(formData.get("cost") as string) || 0,
+                    stock: parseInt(formData.get("stock") as string) || 0,
+                    imageUrl: (formData.get("imageUrl") as string) || "",
+                    description: (formData.get("description") as string) || "",
+                    active: formData.get("active") === "true",
+                    tag: (formData.get("tag") as string)?.trim() || ""
+                };
             setProducts(prev => prev.map(p => p.id === editingProduct.id ? updated : p));
             setEditingProduct(null);
-            toast({ title: "Producto Actualizado", description: "Cambios guardados con éxito." });
+            toast({
+                title: isLocked ? "Imagen Actualizada" : "Producto Actualizado",
+                description: isLocked ? "Se actualizó la imagen del insumo correctamente." : "Cambios guardados con éxito."
+            });
         } else {
             toast({ title: "Error", description: res.error || "No se pudo actualizar." });
         }
@@ -307,6 +322,15 @@ export function ProductManager({ initialProducts, alertCounts = {} }: ProductMan
                                                         <span className="inline-block text-[10px] font-bold uppercase tracking-wider text-amber-900 bg-amber-100 px-2 py-0.5 rounded">
                                                             {product.category || "General"}
                                                         </span>
+                                                        {managedSet.has(product.id) && (
+                                                            <span
+                                                                className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-[#122241] bg-blue-100 border border-blue-200 px-2 py-0.5 rounded-full"
+                                                                title="Costos y precios gestionados desde la pestaña Impresiones (Tintas y Hojas). Acá solo podés cambiar la imagen."
+                                                            >
+                                                                <Lock className="h-2.5 w-2.5" />
+                                                                Tintas y Hojas
+                                                            </span>
+                                                        )}
                                                         {product.tag && (
                                                             <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-red-700 bg-red-100 border border-red-200 px-2 py-0.5 rounded-full">
                                                                 🏷️ {product.tag}
@@ -387,19 +411,25 @@ export function ProductManager({ initialProducts, alertCounts = {} }: ProductMan
                                                             size="icon"
                                                             onClick={() => setEditingProduct(product)}
                                                             className="h-8 w-8 rounded-xl border-zinc-200 hover:bg-zinc-100 text-[#122241]"
-                                                            title="Editar Producto"
+                                                            title={managedSet.has(product.id) ? "Cambiar Imagen (gestionado en Tintas y Hojas)" : "Editar Producto"}
                                                         >
-                                                            <Edit className="h-3.5 w-3.5" />
+                                                            {managedSet.has(product.id) ? (
+                                                                <ImageIcon className="h-3.5 w-3.5 text-blue-600" />
+                                                            ) : (
+                                                                <Edit className="h-3.5 w-3.5" />
+                                                            )}
                                                         </Button>
-                                                        <Button
-                                                            variant="outline"
-                                                            size="icon"
-                                                            onClick={() => handleDelete(product.id, product.name)}
-                                                            className="h-8 w-8 rounded-xl border-red-200 hover:bg-red-50 text-red-600"
-                                                            title="Eliminar Producto"
-                                                        >
-                                                            <Trash2 className="h-3.5 w-3.5" />
-                                                        </Button>
+                                                        {!managedSet.has(product.id) && (
+                                                            <Button
+                                                                variant="outline"
+                                                                size="icon"
+                                                                onClick={() => handleDelete(product.id, product.name)}
+                                                                className="h-8 w-8 rounded-xl border-red-200 hover:bg-red-50 text-red-600"
+                                                                title="Eliminar Producto"
+                                                            >
+                                                                <Trash2 className="h-3.5 w-3.5" />
+                                                            </Button>
+                                                        )}
                                                     </div>
                                                 </td>
                                             </tr>
@@ -544,13 +574,19 @@ export function ProductManager({ initialProducts, alertCounts = {} }: ProductMan
             )}
 
             {/* Modal: Editar Producto */}
-            {editingProduct && (
+            {editingProduct && (() => {
+                const isLocked = managedSet.has(editingProduct.id);
+                return (
                 <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
                     <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-5 border border-zinc-200 max-h-[90vh] overflow-y-auto">
                         <div className="flex items-center justify-between border-b pb-4">
                             <h3 className="text-xl font-black text-[#122241] uppercase tracking-tight flex items-center gap-2">
-                                <Edit className="h-5 w-5 text-[#facc15]" />
-                                Editar Producto
+                                {isLocked ? (
+                                    <ImageIcon className="h-5 w-5 text-blue-600" />
+                                ) : (
+                                    <Edit className="h-5 w-5 text-[#facc15]" />
+                                )}
+                                {isLocked ? "Editar Imagen del Insumo" : "Editar Producto"}
                             </h3>
                             <button
                                 onClick={() => setEditingProduct(null)}
@@ -560,112 +596,152 @@ export function ProductManager({ initialProducts, alertCounts = {} }: ProductMan
                             </button>
                         </div>
 
+                        {isLocked && (
+                            <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4 space-y-2">
+                                <div className="flex items-start gap-2.5 text-xs text-[#122241]">
+                                    <Lock className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" />
+                                    <div>
+                                        <p className="font-black uppercase tracking-wider text-blue-900">
+                                            Gestionado desde Tintas y Hojas
+                                        </p>
+                                        <p className="text-zinc-600 mt-1">
+                                            Para evitar conflictos en el cálculo de impresiones, el nombre, costo y precio de este artículo se modifican solo desde <strong>Impresiones</strong>. Acá únicamente podés cargar o cambiar su imagen.
+                                        </p>
+                                    </div>
+                                </div>
+                                <Link
+                                    href="/admin/impresiones"
+                                    className="inline-flex items-center gap-1.5 text-xs font-black text-blue-700 hover:underline pl-6"
+                                >
+                                    <Printer className="h-3.5 w-3.5" />
+                                    Ir a Impresiones (Tintas y Hojas) →
+                                </Link>
+                            </div>
+                        )}
+
                         <form onSubmit={handleEditSubmit} className="space-y-4">
-                            <div className="space-y-1">
-                                <label className="text-xs font-black text-[#122241] uppercase tracking-wider">
-                                    Nombre del Producto <span className="text-red-500">*</span>
-                                </label>
-                                <Input name="name" defaultValue={editingProduct.name} required className="h-11 rounded-xl bg-zinc-50" />
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-3">
-                                <div className="space-y-1">
-                                    <label className="text-xs font-black text-[#122241] uppercase tracking-wider">
-                                        Categoría
-                                    </label>
-                                    <Input name="category" defaultValue={editingProduct.category} className="h-11 rounded-xl bg-zinc-50" />
-                                </div>
-                                <div className="space-y-1">
-                                    <label className="text-xs font-black text-[#122241] uppercase tracking-wider">
-                                        Stock
-                                    </label>
-                                    <Input name="stock" type="number" defaultValue={editingProduct.stock} min="0" className="h-11 rounded-xl bg-zinc-50" />
-                                </div>
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-3">
-                                <div className="space-y-1">
-                                    <label className="text-xs font-black text-[#122241] uppercase tracking-wider">
-                                        Costo de Compra ($)
-                                    </label>
-                                    <Input name="cost" type="number" step="any" defaultValue={editingProduct.cost} className="h-11 rounded-xl bg-zinc-50" />
-                                </div>
-                                <div className="space-y-1">
-                                    <label className="text-xs font-black text-[#122241] uppercase tracking-wider">
-                                        Precio de Venta ($) <span className="text-red-500">*</span>
-                                    </label>
-                                    <Input name="price" type="number" step="any" defaultValue={editingProduct.price} required className="h-11 rounded-xl bg-zinc-50" />
-                                </div>
-                            </div>
-
                             <div className="space-y-1">
                                 <label className="text-xs font-black text-[#122241] uppercase tracking-wider">
                                     URL de la Imagen
                                 </label>
-                                <Input name="imageUrl" defaultValue={editingProduct.imageUrl} className="h-11 rounded-xl bg-zinc-50" />
-                            </div>
-
-                            <div className="space-y-1">
-                                <label className="text-xs font-black text-[#122241] uppercase tracking-wider">
-                                    Descripción / Detalle
-                                </label>
-                                <Input name="description" defaultValue={editingProduct.description} className="h-11 rounded-xl bg-zinc-50" />
-                            </div>
-
-                            <div className="space-y-1.5">
-                                <div className="flex items-center justify-between">
-                                    <label className="text-xs font-black text-[#122241] uppercase tracking-wider">
-                                        Etiqueta Destacada (Opcional)
-                                    </label>
-                                    <span className="text-[10px] text-zinc-400">Ej: Oferta, Nuevo, Destacado</span>
-                                </div>
                                 <Input
-                                    id="editProdTag"
-                                    name="tag"
-                                    defaultValue={editingProduct.tag || ""}
-                                    placeholder="Escribí una etiqueta o elegí un atajo..."
-                                    className="h-11 rounded-xl bg-zinc-50"
+                                    name="imageUrl"
+                                    defaultValue={editingProduct.imageUrl}
+                                    placeholder="https://..."
+                                    className="h-11 rounded-xl bg-zinc-50 border-zinc-300"
                                 />
-                                <div className="flex flex-wrap gap-1.5 pt-1">
-                                    {["Oferta", "Nuevo", "Destacado", "Liquidación"].map((t) => (
-                                        <button
-                                            key={t}
-                                            type="button"
-                                            onClick={() => {
-                                                const el = document.getElementById("editProdTag") as HTMLInputElement;
-                                                if (el) el.value = t;
-                                            }}
-                                            className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-zinc-100 hover:bg-[#facc15] hover:text-[#122241] text-zinc-700 transition-colors"
-                                        >
-                                            +{t}
-                                        </button>
-                                    ))}
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            const el = document.getElementById("editProdTag") as HTMLInputElement;
-                                            if (el) el.value = "";
-                                        }}
-                                        className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-400 transition-colors"
-                                    >
-                                        Quitar etiqueta
-                                    </button>
-                                </div>
                             </div>
 
-                            <div className="flex items-center gap-2 pt-1">
-                                <input
-                                    type="checkbox"
-                                    name="active"
-                                    id="editProdActive"
-                                    value="true"
-                                    defaultChecked={editingProduct.active}
-                                    className="h-4 w-4 rounded text-[#122241] focus:ring-[#facc15]"
-                                />
-                                <label htmlFor="editProdActive" className="text-xs font-bold text-[#122241] select-none cursor-pointer">
-                                    Producto Activo (Visible en catálogo)
-                                </label>
-                            </div>
+                            {!isLocked && (
+                                <>
+                                    <div className="space-y-1">
+                                        <label className="text-xs font-black text-[#122241] uppercase tracking-wider">
+                                            Nombre del Producto <span className="text-red-500">*</span>
+                                        </label>
+                                        <Input name="name" defaultValue={editingProduct.name} required className="h-11 rounded-xl bg-zinc-50" />
+                                    </div>
+
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <div className="space-y-1">
+                                            <label className="text-xs font-black text-[#122241] uppercase tracking-wider">
+                                                Categoría
+                                            </label>
+                                            <Input name="category" defaultValue={editingProduct.category} className="h-11 rounded-xl bg-zinc-50" />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <label className="text-xs font-black text-[#122241] uppercase tracking-wider">
+                                                Stock
+                                            </label>
+                                            <Input name="stock" type="number" defaultValue={editingProduct.stock} className="h-11 rounded-xl bg-zinc-50" />
+                                        </div>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <div className="space-y-1">
+                                            <label className="text-xs font-black text-[#122241] uppercase tracking-wider">
+                                                Costo de Compra ($)
+                                            </label>
+                                            <Input name="cost" type="number" step="any" defaultValue={editingProduct.cost} className="h-11 rounded-xl bg-zinc-50" />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <label className="text-xs font-black text-[#122241] uppercase tracking-wider">
+                                                Precio de Venta ($) <span className="text-red-500">*</span>
+                                            </label>
+                                            <Input name="price" type="number" step="any" defaultValue={editingProduct.price} required className="h-11 rounded-xl bg-zinc-50" />
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-1">
+                                        <label className="text-xs font-black text-[#122241] uppercase tracking-wider">
+                                            Descripción / Detalle
+                                        </label>
+                                        <Input name="description" defaultValue={editingProduct.description} className="h-11 rounded-xl bg-zinc-50" />
+                                    </div>
+
+                                    <div className="space-y-1.5">
+                                        <div className="flex items-center justify-between">
+                                            <label className="text-xs font-black text-[#122241] uppercase tracking-wider">
+                                                Etiqueta Destacada (Opcional)
+                                            </label>
+                                            <span className="text-[10px] text-zinc-400">Ej: Oferta, Nuevo, Destacado</span>
+                                        </div>
+                                        <Input
+                                            id="editProdTag"
+                                            name="tag"
+                                            defaultValue={editingProduct.tag || ""}
+                                            placeholder="Escribí una etiqueta o elegí un atajo..."
+                                            className="h-11 rounded-xl bg-zinc-50"
+                                        />
+                                        <div className="flex flex-wrap gap-1.5 pt-1">
+                                            {["Oferta", "Nuevo", "Destacado", "Liquidación"].map((t) => (
+                                                <button
+                                                    key={t}
+                                                    type="button"
+                                                    onClick={() => {
+                                                        const el = document.getElementById("editProdTag") as HTMLInputElement;
+                                                        if (el) el.value = t;
+                                                    }}
+                                                    className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-zinc-100 hover:bg-[#facc15] hover:text-[#122241] text-zinc-700 transition-colors"
+                                                >
+                                                    +{t}
+                                                </button>
+                                            ))}
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    const el = document.getElementById("editProdTag") as HTMLInputElement;
+                                                    if (el) el.value = "";
+                                                }}
+                                                className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-400 transition-colors"
+                                            >
+                                                Quitar etiqueta
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-2 pt-1">
+                                        <input
+                                            type="checkbox"
+                                            name="active"
+                                            id="editProdActive"
+                                            value="true"
+                                            defaultChecked={editingProduct.active}
+                                            className="h-4 w-4 rounded text-[#122241] focus:ring-[#facc15]"
+                                        />
+                                        <label htmlFor="editProdActive" className="text-xs font-bold text-[#122241] select-none cursor-pointer">
+                                            Producto Activo (Visible en catálogo)
+                                        </label>
+                                    </div>
+                                </>
+                            )}
+
+                            {isLocked && (
+                                <div className="bg-zinc-50 rounded-2xl p-4 text-xs space-y-1.5 text-zinc-600 border border-zinc-100">
+                                    <p><strong className="text-[#122241]">Artículo:</strong> {editingProduct.name}</p>
+                                    <p><strong className="text-[#122241]">Costo actual:</strong> ${(editingProduct.cost || 0).toLocaleString("es-AR")}</p>
+                                    <p><strong className="text-[#122241]">Precio actual:</strong> ${(editingProduct.price || 0).toLocaleString("es-AR")}</p>
+                                </div>
+                            )}
 
                             <div className="flex gap-3 pt-4 border-t">
                                 <Button
@@ -681,13 +757,14 @@ export function ProductManager({ initialProducts, alertCounts = {} }: ProductMan
                                     disabled={loading}
                                     className="flex-1 bg-[#122241] hover:bg-[#122241]/90 text-white font-black rounded-xl h-11"
                                 >
-                                    {loading ? <Loader2 className="h-4 w-4 animate-spin text-[#facc15]" /> : "Guardar Cambios"}
+                                    {loading ? <Loader2 className="h-4 w-4 animate-spin text-[#facc15]" /> : (isLocked ? "Guardar Imagen" : "Guardar Cambios")}
                                 </Button>
                             </div>
                         </form>
                     </div>
                 </div>
-            )}
+                );
+            })()}
         </div>
     );
 }

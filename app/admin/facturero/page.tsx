@@ -5,9 +5,11 @@ import { Receipt } from "lucide-react";
 export const dynamic = 'force-dynamic';
 
 export default async function FactureroPage() {
-    const [products, users] = await Promise.all([
+    const [products, users, printSupplies, printRates] = await Promise.all([
         db.getProducts(),
-        db.getUsers()
+        db.getUsers(),
+        db.getPrintSupplies(),
+        db.getPrintRates()
     ]);
 
     return (
@@ -22,7 +24,12 @@ export default async function FactureroPage() {
                 </div>
             </div>
 
-            <POSSystem products={products} users={users} />
+            <POSSystem
+                products={products}
+                users={users}
+                printSupplies={printSupplies}
+                printRates={printRates}
+            />
         </div>
     );
 }

@@ -1,12 +1,18 @@
 import { db } from "@/lib/db";
 import { ProductManager } from "@/components/admin/product-manager";
 import { getRestockAlertCounts } from "@/app/actions/restock";
+import { getManagedProductIds } from "@/lib/printing";
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminProductsPage() {
-    const products = await db.getProducts();
-    const alertCounts = await getRestockAlertCounts();
+    const [products, alertCounts, printSupplies] = await Promise.all([
+        db.getProducts(),
+        getRestockAlertCounts(),
+        db.getPrintSupplies()
+    ]);
+
+    const managedProductIds = Array.from(getManagedProductIds(printSupplies));
 
     return (
         <div className="space-y-6">
@@ -19,7 +25,11 @@ export default async function AdminProductsPage() {
                 </p>
             </div>
 
-            <ProductManager initialProducts={products} alertCounts={alertCounts} />
+            <ProductManager
+                initialProducts={products}
+                alertCounts={alertCounts}
+                managedProductIds={managedProductIds}
+            />
         </div>
     );
 }

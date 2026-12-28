@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
-import { Product, OrderItem, User as DBUser } from "@/types";
+import { Product, OrderItem, User as DBUser, PrintSupply, PrintRate } from "@/types";
+import { calculatePrintRateCost, calculateTierPrice, getTierForQuantity } from "@/lib/printing";
 import { createOrder } from "@/app/actions/orders";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,12 +29,26 @@ import { toast } from "@/components/ui/use-toast-simplified";
 interface POSItem extends OrderItem {
     stock: number;
     cost: number;
+    isPrint?: boolean;
+    printRate?: PrintRate;
+    customPriceOverride?: boolean;
 }
 
 type DocumentType = "REMITO" | "NOTA_CREDITO" | "PRESUPUESTO";
 
-export function POSSystem({ products, users }: { products: Product[], users: DBUser[] }) {
+export function POSSystem({
+    products,
+    users,
+    printSupplies = [],
+    printRates = []
+}: {
+    products: Product[],
+    users: DBUser[],
+    printSupplies?: PrintSupply[],
+    printRates?: PrintRate[]
+}) {
     const [search, setSearch] = useState("");
+    const [catalogTab, setCatalogTab] = useState<"PRODUCTS" | "PRINTING">("PRODUCTS");
     const [cart, setCart] = useState<POSItem[]>([]);
     const [loading, setLoading] = useState(false);
     const [docType, setDocType] = useState<DocumentType>("REMITO");
@@ -51,6 +66,17 @@ export function POSSystem({ products, users }: { products: Product[], users: DBU
             p.id.toLowerCase().includes(search.toLowerCase())
         ).slice(0, 10);
     }, [search, products]);
+
+    // Filter print rates
+    const filteredPrintRates = useMemo(() => {
+        const active = printRates.filter(r => r.active);
+        const q = search.trim().toLowerCase();
+        if (!q) return active;
+        return active.filter(r =>
+            r.name.toLowerCase().includes(q) ||
+            r.group.toLowerCase().includes(q)
+        );
+    }, [search, printRates]);
 
     // Filter users for search
     const filteredUsers = useMemo(() => {
@@ -83,13 +109,55 @@ export function POSSystem({ products, users }: { products: Product[], users: DBU
         setSearch("");
     };
 
+    const addPrintRateToCart = (rate: PrintRate) => {
+        const printProductId = `PRINT:${rate.id}`;
+        const { totalCost } = calculatePrintRateCost(rate, printSupplies);
+        const existing = cart.find(item => item.productId === printProductId);
+
+        if (existing) {
+            const nextQty = existing.quantity + 1;
+            const tier = getTierForQuantity(rate, totalCost, nextQty);
+            setCart(cart.map(item =>
+                item.productId === printProductId
+                    ? {
+                        ...item,
+                        quantity: nextQty,
+                        priceAtPurchase: item.customPriceOverride ? item.priceAtPurchase : tier.price
+                    }
+                    : item
+            ));
+        } else {
+            const tier = getTierForQuantity(rate, totalCost, 1);
+            setCart([...cart, {
+                productId: printProductId,
+                productName: rate.name,
+                quantity: 1,
+                priceAtPurchase: tier.price,
+                costAtPurchase: Number(totalCost.toFixed(2)),
+                cost: totalCost,
+                stock: 0,
+                isPrint: true,
+                printRate: rate,
+                customPriceOverride: false
+            }]);
+        }
+    };
+
     const updateQuantity = (id: string, qty: number) => {
         const newQty = Math.max(0, qty);
 
         if (newQty === 0) {
             setCart(cart.filter(item => item.productId !== id));
         } else {
-            setCart(cart.map(item => item.productId === id ? { ...item, quantity: newQty } : item));
+            setCart(cart.map(item => {
+                if (item.productId !== id) return item;
+                if (item.isPrint && item.printRate && !item.customPriceOverride) {
+                    const { totalCost } = calculatePrintRateCost(item.printRate, printSupplies);
+                    const tier = getTierForQuantity(item.printRate, totalCost, newQty);
+                    return { ...item, quantity: newQty, priceAtPurchase: tier.price };
+                }
+                return { ...item, quantity: newQty };
+            }));
         }
     };
 
@@ -99,7 +167,11 @@ export function POSSystem({ products, users }: { products: Product[], users: DBU
 
     const updateItemPrice = (id: string, price: number) => {
         const validPrice = isNaN(price) ? 0 : Math.max(0, price);
-        setCart(cart.map(item => item.productId === id ? { ...item, priceAtPurchase: validPrice } : item));
+        setCart(cart.map(item =>
+            item.productId === id
+                ? { ...item, priceAtPurchase: validPrice, customPriceOverride: true }
+                : item
+        ));
     };
 
     const subtotal = cart.reduce((acc, item) => acc + (item.priceAtPurchase * item.quantity), 0);
@@ -126,7 +198,7 @@ export function POSSystem({ products, users }: { products: Product[], users: DBU
         }));
 
         const result = await createOrder(
-            itemsToProcess.map(({ stock, cost, ...rest }) => rest),
+            itemsToProcess.map(({ stock, cost, isPrint, printRate, customPriceOverride, ...rest }) => rest),
             total,
             userId,
             userEmail,
@@ -403,9 +475,15 @@ export function POSSystem({ products, users }: { products: Product[], users: DBU
                                                     ${(item.priceAtPurchase * item.quantity).toLocaleString("es-AR")}
                                                 </td>
                                                 <td className="px-8 py-5 text-right print:hidden">
-                                                    <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-tighter ${item.stock <= 5 ? 'bg-red-50 text-red-500' : 'bg-green-50 text-green-500'}`}>
-                                                        {item.stock} u.
-                                                    </span>
+                                                    {item.isPrint ? (
+                                                        <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-tighter bg-sky-50 text-sky-700">
+                                                            Impresión
+                                                        </span>
+                                                    ) : (
+                                                        <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-tighter ${item.stock <= 5 ? 'bg-red-50 text-red-500' : 'bg-green-50 text-green-500'}`}>
+                                                            {item.stock} u.
+                                                        </span>
+                                                    )}
                                                 </td>
                                                 <td className="px-8 py-5 text-right print:hidden">
                                                     <button
@@ -533,9 +611,36 @@ export function POSSystem({ products, users }: { products: Product[], users: DBU
                         <h3 className="font-black text-[#122241] uppercase tracking-tight text-lg">Catálogo de Artículos</h3>
                     </div>
 
+                    {/* Toggle Productos / Impresiones */}
+                    <div className="grid grid-cols-2 gap-1.5 bg-zinc-100 p-1 rounded-2xl">
+                        <button
+                            type="button"
+                            onClick={() => setCatalogTab("PRODUCTS")}
+                            className={`py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
+                                catalogTab === "PRODUCTS"
+                                    ? "bg-[#122241] text-[#facc15] shadow-sm"
+                                    : "text-zinc-500 hover:text-[#122241]"
+                            }`}
+                        >
+                            Productos
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setCatalogTab("PRINTING")}
+                            className={`py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                                catalogTab === "PRINTING"
+                                    ? "bg-[#122241] text-[#facc15] shadow-sm"
+                                    : "text-zinc-500 hover:text-[#122241]"
+                            }`}
+                        >
+                            <Printer className="h-3.5 w-3.5" />
+                            Impresiones
+                        </button>
+                    </div>
+
                     <div className="relative">
                         <Input
-                            placeholder="Buscar por nombre o ID..."
+                            placeholder={catalogTab === "PRODUCTS" ? "Buscar producto por nombre o ID..." : "Filtrar impresiones (A4, A3, Glossy...)"}
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             className="pl-12 h-14 border-zinc-100 rounded-2xl bg-zinc-50 focus-visible:ring-[#facc15]/30 text-sm font-medium text-[#122241]"
@@ -544,7 +649,49 @@ export function POSSystem({ products, users }: { products: Product[], users: DBU
                     </div>
 
                     <div className="space-y-2 divide-y divide-zinc-50 pt-2 h-[450px] overflow-y-auto pr-2 custom-scrollbar">
-                        {filteredProducts.length > 0 ? (
+                        {catalogTab === "PRINTING" ? (
+                            filteredPrintRates.length > 0 ? (
+                                filteredPrintRates.map((rate) => {
+                                    const { totalCost } = calculatePrintRateCost(rate, printSupplies);
+                                    const p1 = calculateTierPrice(totalCost, rate.marginX1);
+                                    const p10 = calculateTierPrice(totalCost, rate.marginX10);
+                                    const p50 = calculateTierPrice(totalCost, rate.marginX50);
+                                    const p130 = calculateTierPrice(totalCost, rate.marginX130);
+                                    return (
+                                        <button
+                                            key={rate.id}
+                                            onClick={() => addPrintRateToCart(rate)}
+                                            className="w-full flex items-center justify-between p-4 hover:bg-zinc-50 active:bg-zinc-100 rounded-2xl transition-all text-left group border border-transparent hover:border-zinc-100 cursor-pointer"
+                                        >
+                                            <div className="space-y-1 pr-3 min-w-0">
+                                                <p className="text-xs font-black text-[#122241] uppercase tracking-tight leading-tight group-hover:text-sky-700 transition-colors">
+                                                    {rate.name}
+                                                </p>
+                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                    <span className="text-[9px] font-black text-[#facc15] bg-[#122241] px-2 py-0.5 rounded uppercase">
+                                                        {rate.group}
+                                                    </span>
+                                                    <span className="text-[9px] font-bold text-zinc-400">
+                                                        {p10 ? `x10: $${p10}` : ""} {p50 ? `· x50: $${p50}` : ""} {p130 ? `· x130: $${p130}` : ""}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div className="flex items-center gap-2 text-[#122241] font-black shrink-0">
+                                                <span className="text-sm">${(p1 ?? Math.round(totalCost)).toLocaleString("es-AR")}</span>
+                                                <div className="h-8 w-8 rounded-xl bg-sky-50 flex items-center justify-center group-hover:bg-[#facc15] transition-all">
+                                                    <Plus className="h-4 w-4 text-sky-600 group-hover:text-[#122241] transition-colors" />
+                                                </div>
+                                            </div>
+                                        </button>
+                                    );
+                                })
+                            ) : (
+                                <div className="flex flex-col items-center justify-center h-full py-10 opacity-40">
+                                    <Printer className="h-10 w-10 text-zinc-300 mb-2" />
+                                    <p className="text-[10px] font-black text-zinc-400 uppercase tracking-widest">Sin tarifas</p>
+                                </div>
+                            )
+                        ) : filteredProducts.length > 0 ? (
                             filteredProducts.map(product => (
                                 <button
                                     key={product.id}

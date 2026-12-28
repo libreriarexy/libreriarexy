@@ -2,6 +2,7 @@
 
 import { db } from "@/lib/db";
 import { OrderItem } from "@/types";
+import { calculatePrintRateCost } from "@/lib/printing";
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "crypto";
 import { sendEmail } from "@/lib/email";
@@ -23,8 +24,42 @@ export async function createOrder(
         // 1. Validate Stock and Calculate Profit
         let totalProfit = 0;
         const itemsWithCost: OrderItem[] = [];
+        const hasPrintItems = items.some(i => i.productId.startsWith("PRINT:"));
+        const [printSupplies, printRates] = hasPrintItems
+            ? await Promise.all([db.getPrintSupplies(), db.getPrintRates()])
+            : [[], []];
+
+        const stockDeductions: { productId: string; delta: number }[] = [];
 
         for (const item of items) {
+            if (item.productId.startsWith("PRINT:")) {
+                const rateId = item.productId.replace("PRINT:", "");
+                const rate = printRates.find(r => r.id === rateId);
+                const cost = rate
+                    ? calculatePrintRateCost(rate, printSupplies).totalCost
+                    : (item.costAtPurchase || 0);
+
+                const itemProfit = (item.priceAtPurchase - cost) * item.quantity;
+                totalProfit += itemProfit;
+
+                itemsWithCost.push({
+                    ...item,
+                    costAtPurchase: Number(cost.toFixed(2))
+                });
+
+                // Si la hoja usada en la impresión tiene producto por hoja vinculado, descontamos esas hojas
+                if (rate) {
+                    const paper = printSupplies.find(s => s.id === rate.paperSupplyId);
+                    if (paper?.unitProductId && paper.unitProductId !== "__AUTO_CREATE__") {
+                        stockDeductions.push({
+                            productId: paper.unitProductId,
+                            delta: -item.quantity
+                        });
+                    }
+                }
+                continue;
+            }
+
             const product = await db.getProduct(item.productId);
             if (!product) {
                 return { success: false, error: `Producto no encontrado: ${item.productName}` };
@@ -41,14 +76,19 @@ export async function createOrder(
                 ...item,
                 costAtPurchase: product.cost
             });
+
+            stockDeductions.push({
+                productId: item.productId,
+                delta: -item.quantity
+            });
         }
 
         // 2. Deduct Stock (unless it's a Presupuesto)
         if (!skipStockDeduction) {
-            for (const item of items) {
-                const ok = await db.updateStock(item.productId, -item.quantity);
+            for (const d of stockDeductions) {
+                const ok = await db.updateStock(d.productId, d.delta);
                 if (!ok) {
-                    return { success: false, error: "Error al actualizar stock al momento de pagar." };
+                    console.warn("No se pudo actualizar stock de:", d.productId);
                 }
             }
         }

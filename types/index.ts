@@ -62,6 +62,43 @@ export interface Banner {
     createdAt?: string;
 }
 
+export type PrintSupplyType = 'INK' | 'PAPER';
+export type InkColor = 'BLACK' | 'CYAN' | 'MAGENTA' | 'YELLOW' | '';
+
+export interface PrintSupply {
+    id: string;
+    type: PrintSupplyType;
+    inkColor?: InkColor;
+    name: string;
+    packCost: number;      // Costo de compra de la botella / resma / pack
+    unitsPerPack: number;  // Cantidad de hojas por resma/pack (1 para tintas)
+    saleMarkup: number;    // % de ganancia para venta directa del insumo (ej: 70)
+    packProductId?: string; // ID en hoja Productos para la resma / pack / botella
+    unitProductId?: string; // ID en hoja Productos para venta por hoja suelta
+    sellUnit?: boolean;     // Si también se vende por hoja suelta
+    active: boolean;
+}
+
+export type PrintInkMode = 'BW' | 'COLOR' | 'PHOTO_CMYK';
+
+export interface PrintRate {
+    id: string;
+    group: string;              // 'L14150 A3' | 'L3210' | 'L4260' | 'PAPELES ESPECIALES'
+    name: string;
+    paperSupplyId: string;      // ID del PrintSupply (PAPER)
+    inkMode: PrintInkMode;
+    bwYield: number;            // Copias por botella 70ml negra
+    colorYield: number;         // Copias por juego CMY (o CMYK en PHOTO_CMYK)
+    blackInColorRatio: number;  // 0.25 para COLOR, 0 para BW, 1 para PHOTO_CMYK
+    sides: number;              // 1 o 2 (simple / doble faz)
+    coverageMultiplier: number; // 1 (común 5%) o 20 (pleno 100%)
+    marginX1: number | null;
+    marginX10: number | null;
+    marginX50: number | null;
+    marginX130: number | null;
+    active: boolean;
+}
+
 export interface DatabaseAdapter {
     // Products
     getProducts(): Promise<Product[]>;
@@ -89,4 +126,10 @@ export interface DatabaseAdapter {
     getBanners(): Promise<Banner[]>;
     saveBanner(banner: Banner): Promise<void>;
     deleteBanner(id: string): Promise<void>;
+
+    // Printing (Tintas, Hojas y Tarifas de Impresión)
+    getPrintSupplies(): Promise<PrintSupply[]>;
+    savePrintSupplies(supplies: PrintSupply[]): Promise<void>;
+    getPrintRates(): Promise<PrintRate[]>;
+    savePrintRates(rates: PrintRate[]): Promise<void>;
 }

@@ -1,4 +1,5 @@
-import { DatabaseAdapter, Order, Product, User, Banner } from "@/types";
+import { DatabaseAdapter, Order, Product, User, Banner, PrintSupply, PrintRate } from "@/types";
+import { DEFAULT_PRINT_SUPPLIES, DEFAULT_PRINT_RATES } from "./printing";
 
 // Initial Mock Data
 let PRODUCTS: Product[] = [
@@ -76,6 +77,8 @@ let USERS: User[] = [
 ];
 
 let ORDERS: Order[] = [];
+let PRINT_SUPPLIES: PrintSupply[] = DEFAULT_PRINT_SUPPLIES.map(s => ({ ...s }));
+let PRINT_RATES: PrintRate[] = DEFAULT_PRINT_RATES.map(r => ({ ...r }));
 let BANNERS: Banner[] = [
     {
         id: "b1",
@@ -232,5 +235,25 @@ export const mockDb: DatabaseAdapter = {
     async deleteBanner(id: string) {
         await delay(100);
         BANNERS = BANNERS.filter(b => b.id !== id);
+    },
+
+    async getPrintSupplies() {
+        await delay(50);
+        return PRINT_SUPPLIES.map(s => ({ ...s }));
+    },
+
+    async savePrintSupplies(supplies: PrintSupply[]) {
+        await delay(100);
+        PRINT_SUPPLIES = supplies.map(s => ({ ...s }));
+    },
+
+    async getPrintRates() {
+        await delay(50);
+        return PRINT_RATES.map(r => ({ ...r }));
+    },
+
+    async savePrintRates(rates: PrintRate[]) {
+        await delay(100);
+        PRINT_RATES = rates.map(r => ({ ...r }));
     }
 };
