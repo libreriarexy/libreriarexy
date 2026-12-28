@@ -101,12 +101,20 @@ export const googleSheetsDb: DatabaseAdapter = {
             const rows = response.data.values;
             if (!rows || rows.length === 0) return [];
 
-            return rows.map((row) => {
+            return rows.map((row, idx) => {
                 const imageString = row[6] || "";
                 const allImages = imageString.split(',').map((s: string) => s.trim()).filter(Boolean);
+                const rawId = (row[0] || "").toString().trim();
+                const nameSlug = (row[1] || `ROW_${idx + 2}`)
+                    .toString()
+                    .trim()
+                    .toUpperCase()
+                    .replace(/[^A-Z0-9]+/g, "_")
+                    .slice(0, 32);
+                const stableId = rawId || `AUTO_${nameSlug}_${idx + 2}`;
 
                 return {
-                    id: row[0] || crypto.randomUUID(),
+                    id: stableId,
                     name: row[1] || "Sin Nombre",
                     description: row[2] || "",
                     price: parseSheetsNumber(row[3]),

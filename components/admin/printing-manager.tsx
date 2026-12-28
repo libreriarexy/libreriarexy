@@ -304,7 +304,7 @@ export function PrintingManager({
                         type="button"
                         variant="outline"
                         onClick={() => setIsAddPaperOpen(true)}
-                        className="rounded-2xl font-black text-xs h-10 border-zinc-300 text-[#122241] cursor-pointer"
+                        className="rounded-2xl font-black text-xs h-10 bg-white hover:bg-zinc-100 border-zinc-300 text-[#122241] cursor-pointer"
                     >
                         <Plus className="h-4 w-4 mr-1.5 text-sky-600" />
                         Nueva Hoja / Papel
@@ -313,7 +313,7 @@ export function PrintingManager({
                         type="button"
                         variant="outline"
                         onClick={() => setIsAddRateOpen(true)}
-                        className="rounded-2xl font-black text-xs h-10 border-zinc-300 text-[#122241] cursor-pointer"
+                        className="rounded-2xl font-black text-xs h-10 bg-white hover:bg-zinc-100 border-zinc-300 text-[#122241] cursor-pointer"
                     >
                         <Plus className="h-4 w-4 mr-1.5 text-[#facc15]" />
                         Nueva Tarifa
