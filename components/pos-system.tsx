@@ -57,6 +57,21 @@ export function POSSystem({
     const [isPrinting, setIsPrinting] = useState(false);
     const [showUserDropdown, setShowUserDropdown] = useState(false);
     const [discount, setDiscount] = useState<number>(0);
+    const [controlNumber, setControlNumber] = useState<string>("----");
+    const [currentDate, setCurrentDate] = useState<string>("");
+
+    useEffect(() => {
+        setControlNumber(String(Math.floor(1000 + Math.random() * 9000)));
+        setCurrentDate(
+            new Date().toLocaleDateString('es-AR', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            })
+        );
+    }, []);
 
     // Filter products for search
     const filteredProducts = useMemo(() => {
@@ -271,10 +286,10 @@ export function POSSystem({
                                     className="h-12 md:h-14 w-auto object-contain mb-1"
                                 />
                                 <h3 className="text-[#facc15] font-black text-xl uppercase tracking-tighter">Librería Rexy</h3>
-                                <p className="text-zinc-400 text-xs font-bold uppercase tracking-widest">Nro de Control: #881-{Math.floor(Math.random() * 10000)}</p>
+                                <p className="text-zinc-400 text-xs font-bold uppercase tracking-widest">Nro de Control: #881-{controlNumber}</p>
                                 <div className="flex items-center justify-end gap-2 text-zinc-300 text-xs mt-2 bg-white/5 py-1 px-3 rounded-full inline-flex">
                                     <Calendar className="h-3 w-3 text-[#facc15]" />
-                                    {new Date().toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                                    {currentDate}
                                 </div>
                             </div>
                         </div>
