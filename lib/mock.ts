@@ -229,6 +229,16 @@ export const mockDb: DatabaseAdapter = {
         }
     },
 
+    async updateOrderItemsAndProfit(orderId: string, items: Order['items'], profit: number) {
+        await delay(100);
+        const order = ORDERS.find(o => o.id === orderId);
+        if (order) {
+            order.items = items;
+            order.profit = profit;
+            order.updatedAt = new Date().toISOString();
+        }
+    },
+
     async getBanners() {
         await delay(50);
         return [...BANNERS].sort((a, b) => (a.order || 0) - (b.order || 0));

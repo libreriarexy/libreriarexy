@@ -41,8 +41,8 @@ export async function createOrder(
                 ? total
                 : 0;
 
-        // 1. Validate Stock and Calculate Profit
-        let totalProfit = 0;
+        // 1. Validate Stock and Calculate Real Cost & Profit
+        let totalCost = 0;
         const itemsWithCost: OrderItem[] = [];
         const hasPrintItems = items.some(i => i.productId.startsWith("PRINT:"));
         const [printSupplies, printRates] = hasPrintItems
@@ -59,8 +59,7 @@ export async function createOrder(
                     ? calculatePrintRateCost(rate, printSupplies).totalCost
                     : (item.costAtPurchase || 0);
 
-                const itemProfit = (item.priceAtPurchase - cost) * item.quantity;
-                totalProfit += itemProfit;
+                totalCost += cost * item.quantity;
 
                 itemsWithCost.push({
                     ...item,
@@ -88,9 +87,7 @@ export async function createOrder(
                 return { success: false, error: `Stock insuficiente para ${item.productName}` };
             }
 
-            // Calculate item profit
-            const itemProfit = (item.priceAtPurchase - product.cost) * item.quantity;
-            totalProfit += itemProfit;
+            totalCost += product.cost * item.quantity;
 
             itemsWithCost.push({
                 ...item,
@@ -102,6 +99,9 @@ export async function createOrder(
                 delta: -item.quantity
             });
         }
+
+        // Ganancia real tomando el TOTAL efectivamente cobrado (incluye descuentos)
+        const totalProfit = total - totalCost;
 
         // 2. Deduct Stock (unless it's a Presupuesto)
         if (!skipStockDeduction) {
@@ -227,5 +227,110 @@ export async function addOrderPaymentAction(
     } catch (error: any) {
         console.error("Error adding payment to order:", error);
         return { success: false, error: error?.message || "No se pudo registrar el pago." };
+    }
+}
+
+export async function updateOrderPaymentDirectAction(
+    orderId: string,
+    paidCash: number,
+    paidDigital: number
+) {
+    try {
+        const newCash = Math.max(0, Number(paidCash) || 0);
+        const newDigital = Math.max(0, Number(paidDigital) || 0);
+        const newMethod: PaymentMethod =
+            newCash > 0 && newDigital > 0
+                ? "COMBINED"
+                : newDigital > 0
+                ? "DIGITAL"
+                : "CASH";
+
+        await db.updateOrderPayment(orderId, newCash, newDigital, newMethod);
+
+        revalidatePath("/admin/orders");
+        revalidatePath("/admin/caja");
+        revalidatePath("/admin");
+
+        return {
+            success: true,
+            paidCash: newCash,
+            paidDigital: newDigital,
+            paymentMethod: newMethod,
+        };
+    } catch (error: any) {
+        console.error("Error updating order payment directly:", error);
+        return { success: false, error: error?.message || "No se pudo editar el pago." };
+    }
+}
+
+export async function convertCreditNoteToRemitoAction(orderId: string) {
+    try {
+        const orders = await db.getOrders();
+        const order = orders.find(o => o.id === orderId);
+        if (!order) {
+            return { success: false, error: "Pedido no encontrado." };
+        }
+
+        const hasNegative = order.items.some(i => i.quantity < 0);
+        if (!hasNegative) {
+            return { success: false, error: "Este pedido ya es un Remito." };
+        }
+
+        const [printSupplies, printRates] = order.items.some(i => i.productId.startsWith("PRINT:"))
+            ? await Promise.all([db.getPrintSupplies(), db.getPrintRates()])
+            : [[], []];
+
+        let totalCost = 0;
+        const fixedItems: OrderItem[] = [];
+
+        for (const item of order.items) {
+            const qty = Math.abs(item.quantity);
+            const cost = item.costAtPurchase || 0;
+            totalCost += cost * qty;
+
+            fixedItems.push({
+                ...item,
+                quantity: qty
+            });
+
+            // Si antes estaba como nota de crédito (-qty), el stock había subido +qty.
+            // Para pasarlo a venta real (-qty), hay que descontar 2 * qty.
+            if (item.quantity < 0) {
+                if (item.productId.startsWith("PRINT:")) {
+                    const rateId = item.productId.replace("PRINT:", "");
+                    const rate = printRates.find(r => r.id === rateId);
+                    if (rate) {
+                        const paper = printSupplies.find(s => s.id === rate.paperSupplyId);
+                        if (paper?.unitProductId && paper.unitProductId !== "__AUTO_CREATE__") {
+                            await db.updateStock(paper.unitProductId, -(2 * qty));
+                        }
+                    }
+                } else {
+                    await db.updateStock(item.productId, -(2 * qty));
+                }
+            }
+        }
+
+        const newProfit = Number((order.total - totalCost).toFixed(2));
+        await db.updateOrderItemsAndProfit(orderId, fixedItems, newProfit);
+
+        revalidatePath("/admin/orders");
+        revalidatePath("/admin/reportes");
+        revalidatePath("/admin/caja");
+        revalidatePath("/admin");
+        revalidatePath("/catalog");
+        revalidatePath("/");
+
+        return {
+            success: true,
+            items: fixedItems,
+            profit: newProfit
+        };
+    } catch (error: any) {
+        console.error("Error converting credit note to remito:", error);
+        return {
+            success: false,
+            error: error?.message || "No se pudo convertir a Remito."
+        };
     }
 }

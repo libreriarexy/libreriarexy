@@ -1,4 +1,4 @@
-import { DatabaseAdapter, Product, User, Order, Banner, PrintSupply, PrintRate, CashMovement, PaymentMethod, CashMovementType } from "@/types";
+import { DatabaseAdapter, Product, User, Order, OrderItem, Banner, PrintSupply, PrintRate, CashMovement, PaymentMethod, CashMovementType } from "@/types";
 import { google } from "googleapis";
 import { DEFAULT_PRINT_SUPPLIES, DEFAULT_PRINT_RATES } from "./printing";
 
@@ -588,6 +588,33 @@ export const googleSheetsDb: DatabaseAdapter = {
             });
         } catch (error) {
             console.error("Error updating order payment in Sheets:", error);
+            throw error;
+        }
+    },
+
+    async updateOrderItemsAndProfit(orderId: string, items: OrderItem[], profit: number) {
+        try {
+            const orders = await this.getOrders();
+            const index = orders.findIndex(o => o.id === orderId);
+            if (index === -1) return;
+
+            const rowNumber = index + 2;
+            const auth = getAuth();
+            const sheets = google.sheets({ version: 'v4', auth });
+            const spreadsheetId = process.env.GOOGLE_SHEETS_ID;
+
+            await sheets.spreadsheets.values.batchUpdate({
+                spreadsheetId,
+                requestBody: {
+                    valueInputOption: 'USER_ENTERED',
+                    data: [
+                        { range: `Pedidos!E${rowNumber}`, values: [[profit]] },
+                        { range: `Pedidos!H${rowNumber}`, values: [[JSON.stringify(items)]] }
+                    ]
+                }
+            });
+        } catch (error) {
+            console.error("Error updating order items/profit in Sheets:", error);
             throw error;
         }
     },

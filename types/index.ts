@@ -146,6 +146,7 @@ export interface DatabaseAdapter {
     createOrder(order: Order): Promise<string>; // Returns ID
     updateOrderStatus(orderId: string, status: Order['status']): Promise<void>;
     updateOrderPayment(orderId: string, paidCash: number, paidDigital: number, paymentMethod: PaymentMethod): Promise<void>;
+    updateOrderItemsAndProfit(orderId: string, items: OrderItem[], profit: number): Promise<void>;
 
     // Banners
     getBanners(): Promise<Banner[]>;

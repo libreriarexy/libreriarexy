@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { OrderStatusSelector } from "@/components/admin/order-status-selector";
-import { addOrderPaymentAction } from "@/app/actions/orders";
+import { addOrderPaymentAction, updateOrderPaymentDirectAction, convertCreditNoteToRemitoAction } from "@/app/actions/orders";
 import { toast } from "@/components/ui/use-toast-simplified";
 import {
     Search,
@@ -19,6 +19,9 @@ import {
     PlusCircle,
     X,
     Loader2,
+    Lock,
+    Unlock,
+    Edit,
 } from "lucide-react";
 
 function getOrderPaymentInfo(order: Order) {
@@ -49,11 +52,27 @@ export function OrdersManager({
     const [search, setSearch] = useState(initialSearch);
     const [filterMode, setFilterMode] = useState<"ALL" | "OWING" | "PENDING">("ALL");
 
-    // Payment modal state
+    // Payment modal state (ADD = sumar seña/saldo, EDIT = reemplazar Ef/Dig)
     const [payingOrder, setPayingOrder] = useState<Order | null>(null);
+    const [paymentModalMode, setPaymentModalMode] = useState<"ADD" | "EDIT">("ADD");
     const [addCash, setAddCash] = useState("");
     const [addDigital, setAddDigital] = useState("");
     const [savingPay, setSavingPay] = useState(false);
+
+    // Candado para pedidos ENTREGADOS (bloqueados por defecto)
+    const [unlockedIds, setUnlockedIds] = useState<Set<string>>(new Set());
+
+    const toggleLock = (orderId: string) => {
+        setUnlockedIds((prev) => {
+            const next = new Set(prev);
+            if (next.has(orderId)) {
+                next.delete(orderId);
+            } else {
+                next.add(orderId);
+            }
+            return next;
+        });
+    };
 
     const owingCount = useMemo(
         () => orders.filter((o) => o.status !== "CANCELLED" && getOrderPaymentInfo(o).balance > 0).length,
@@ -89,13 +108,16 @@ export function OrdersManager({
 
         const cashVal = Math.max(0, parseFloat(addCash) || 0);
         const digVal = Math.max(0, parseFloat(addDigital) || 0);
-        if (cashVal <= 0 && digVal <= 0) {
+        if (paymentModalMode === "ADD" && cashVal <= 0 && digVal <= 0) {
             toast({ title: "Monto requerido", description: "Ingresá cuánto abona en Efectivo y/o Digital." });
             return;
         }
 
         setSavingPay(true);
-        const res = await addOrderPaymentAction(payingOrder.id, cashVal, digVal);
+        const res =
+            paymentModalMode === "EDIT"
+                ? await updateOrderPaymentDirectAction(payingOrder.id, cashVal, digVal)
+                : await addOrderPaymentAction(payingOrder.id, cashVal, digVal);
         setSavingPay(false);
 
         if (res.success) {
@@ -112,8 +134,11 @@ export function OrdersManager({
                 )
             );
             toast({
-                title: "¡Pago registrado!",
-                description: "Se actualizó el saldo del pedido y tu Caja Diaria.",
+                title: paymentModalMode === "EDIT" ? "¡Pago corregido!" : "¡Pago registrado!",
+                description:
+                    paymentModalMode === "EDIT"
+                        ? "Se movió el dinero a la caja correcta (Efectivo / Digital)."
+                        : "Se actualizó el saldo del pedido y tu Caja Diaria.",
             });
             setPayingOrder(null);
             setAddCash("");
@@ -177,6 +202,9 @@ export function OrdersManager({
                     {filteredOrders.map((order) => {
                         const { paidCash, paidDigital, totalPaid, balance } = getOrderPaymentInfo(order);
                         const isOwing = balance > 0 && order.status !== "CANCELLED";
+                        const isDelivered = order.status === "DELIVERED";
+                        const isUnlocked = !isDelivered || unlockedIds.has(order.id);
+                        const isCreditNote = order.items.some((i) => i.quantity < 0);
                         const displayName =
                             order.customerName && order.customerName.trim() !== ""
                                 ? order.customerName
@@ -198,6 +226,11 @@ export function OrdersManager({
                                             <span className="text-[10px] font-mono font-bold text-zinc-500 bg-zinc-200/70 px-2 py-0.5 rounded-full">
                                                 #{order.id.slice(0, 8)}
                                             </span>
+                                            {isCreditNote && (
+                                                <span className="text-[10px] font-black uppercase bg-red-100 text-red-700 border border-red-200 px-2 py-0.5 rounded-full">
+                                                    Nota de Crédito
+                                                </span>
+                                            )}
                                             {isOwing ? (
                                                 <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase bg-amber-100 text-amber-800 border border-amber-300 px-2.5 py-0.5 rounded-full">
                                                     <AlertCircle className="h-3 w-3" />
@@ -215,11 +248,84 @@ export function OrdersManager({
                                         </p>
                                     </div>
                                     <div className="flex flex-wrap items-center gap-2">
-                                        {isOwing && (
+                                        {isDelivered && (
+                                            <button
+                                                type="button"
+                                                onClick={() => toggleLock(order.id)}
+                                                className={`h-9 px-3 rounded-xl border text-xs font-black inline-flex items-center gap-1.5 cursor-pointer transition-all ${
+                                                    isUnlocked
+                                                        ? "bg-amber-100 text-amber-900 border-amber-300 hover:bg-amber-200"
+                                                        : "bg-zinc-200 text-zinc-700 border-zinc-300 hover:bg-zinc-300"
+                                                }`}
+                                                title={
+                                                    isUnlocked
+                                                        ? "Hacé clic para volver a cerrar el candado"
+                                                        : "Abrir candado para editar el pago o estado de este pedido entregado"
+                                                }
+                                            >
+                                                {isUnlocked ? (
+                                                    <>
+                                                        <Unlock className="h-3.5 w-3.5" />
+                                                        Abierto
+                                                    </>
+                                                ) : (
+                                                    <Lock className="h-3.5 w-3.5" />
+                                                )}
+                                            </button>
+                                        )}
+                                        {isUnlocked && isCreditNote && (
+                                            <Button
+                                                size="sm"
+                                                onClick={async () => {
+                                                    if (!confirm("¿Convertir esta Nota de Crédito a Remito (venta)? Esto corregirá la ganancia y ajustará el stock.")) return;
+                                                    const res = await convertCreditNoteToRemitoAction(order.id);
+                                                    if (res.success && res.items) {
+                                                        setOrders((prev) =>
+                                                            prev.map((o) =>
+                                                                o.id === order.id
+                                                                    ? { ...o, items: res.items!, profit: res.profit! }
+                                                                    : o
+                                                            )
+                                                        );
+                                                        toast({
+                                                            title: "¡Convertido a Remito!",
+                                                            description: "Se corrigieron las cantidades, la ganancia y el stock."
+                                                        });
+                                                    } else {
+                                                        toast({
+                                                            title: "Error",
+                                                            description: res.error || "No se pudo convertir."
+                                                        });
+                                                    }
+                                                }}
+                                                className="rounded-xl gap-1.5 cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white font-black"
+                                            >
+                                                Convertir a Remito
+                                            </Button>
+                                        )}
+                                        {isUnlocked && (
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={() => {
+                                                    setPayingOrder(order);
+                                                    setPaymentModalMode("EDIT");
+                                                    setAddCash(String(Math.round(paidCash)));
+                                                    setAddDigital(String(Math.round(paidDigital)));
+                                                }}
+                                                className="rounded-xl gap-1.5 cursor-pointer bg-white text-[#122241] border-zinc-300 hover:bg-zinc-100 font-bold"
+                                                title="Corregir cuánto entró en Efectivo vs Digital"
+                                            >
+                                                <Edit className="h-3.5 w-3.5" />
+                                                Editar Pago
+                                            </Button>
+                                        )}
+                                        {isOwing && isUnlocked && (
                                             <Button
                                                 size="sm"
                                                 onClick={() => {
                                                     setPayingOrder(order);
+                                                    setPaymentModalMode("ADD");
                                                     setAddCash(String(Math.round(balance)));
                                                     setAddDigital("");
                                                 }}
@@ -236,28 +342,45 @@ export function OrdersManager({
                                             </Button>
                                         </Link>
                                         <div className="w-40">
-                                            <OrderStatusSelector order={order} />
+                                            <OrderStatusSelector
+                                                order={order}
+                                                disabled={!isUnlocked}
+                                                onStatusChange={(newStatus) => {
+                                                    setOrders((prev) =>
+                                                        prev.map((o) =>
+                                                            o.id === order.id ? { ...o, status: newStatus } : o
+                                                        )
+                                                    );
+                                                    if (newStatus === "DELIVERED") {
+                                                        setUnlockedIds((prev) => {
+                                                            const next = new Set(prev);
+                                                            next.delete(order.id);
+                                                            return next;
+                                                        });
+                                                    }
+                                                }}
+                                            />
                                         </div>
                                     </div>
                                 </CardHeader>
 
-                                <CardContent className="pt-4 space-y-3">
-                                    <ul className="text-sm space-y-1">
+                                <CardContent className="pt-4 space-y-3 text-white">
+                                    <ul className="text-sm space-y-1.5">
                                         {order.items.map((item, idx) => (
-                                            <li key={idx} className="flex justify-between">
-                                                <span className="font-medium text-zinc-700">
+                                            <li key={idx} className="flex justify-between gap-4">
+                                                <span className="font-semibold text-white">
                                                     {item.quantity} x {item.productName}
                                                 </span>
-                                                <span className="text-zinc-500 font-bold">
+                                                <span className="text-zinc-200 font-bold whitespace-nowrap">
                                                     ${Math.round(item.priceAtPurchase * item.quantity).toLocaleString("es-AR")}
                                                 </span>
                                             </li>
                                         ))}
                                     </ul>
 
-                                    <div className="mt-3 flex flex-wrap justify-between items-center gap-3 border-t pt-3">
+                                    <div className="mt-3 flex flex-wrap justify-between items-center gap-3 border-t border-white/15 pt-3">
                                         <div className="flex flex-wrap items-center gap-2 text-[11px] font-black">
-                                            <span className="bg-green-500/10 text-green-700 px-2.5 py-1 rounded-lg border border-green-200 uppercase">
+                                            <span className="bg-emerald-500/20 text-emerald-300 px-2.5 py-1 rounded-lg border border-emerald-400/30 uppercase">
                                                 Ganancia: ${Math.round(order.profit || 0).toLocaleString("es-AR")} (
                                                 {order.total > 0 ? (((order.profit || 0) / order.total) * 100).toFixed(1) : 0}%)
                                             </span>
@@ -268,22 +391,22 @@ export function OrdersManager({
                                                 </span>
                                             )}
                                             {paidDigital > 0 && (
-                                                <span className="inline-flex items-center gap-1 bg-sky-50 text-sky-900 px-2.5 py-1 rounded-lg">
+                                                <span className="inline-flex items-center gap-1 bg-sky-100 text-sky-900 px-2.5 py-1 rounded-lg">
                                                     <Smartphone className="h-3 w-3 text-sky-600" />
                                                     Dig: ${Math.round(paidDigital).toLocaleString("es-AR")}
                                                 </span>
                                             )}
                                             {totalPaid === 0 && (
-                                                <span className="text-zinc-400">Sin pagos registrados</span>
+                                                <span className="text-zinc-300">Sin pagos registrados</span>
                                             )}
                                         </div>
 
                                         <div className="text-right">
-                                            <div className="font-black text-lg text-[#122241]">
+                                            <div className="font-black text-lg text-white">
                                                 Total: ${Math.round(order.total).toLocaleString("es-AR")}
                                             </div>
                                             {isOwing && (
-                                                <div className="text-xs font-black text-amber-700">
+                                                <div className="text-xs font-black text-amber-300">
                                                     Pagado: ${Math.round(totalPaid).toLocaleString("es-AR")} · Falta: ${Math.round(balance).toLocaleString("es-AR")}
                                                 </div>
                                             )}
@@ -296,19 +419,22 @@ export function OrdersManager({
                 </div>
             )}
 
-            {/* Modal: Registrar Pago de Saldo Pendiente */}
+            {/* Modal: Registrar o Editar Pago */}
             {payingOrder && (() => {
                 const { totalPaid, balance } = getOrderPaymentInfo(payingOrder);
                 const cashVal = Math.max(0, parseFloat(addCash) || 0);
                 const digVal = Math.max(0, parseFloat(addDigital) || 0);
-                const remaining = Math.max(0, balance - (cashVal + digVal));
+                const remaining =
+                    paymentModalMode === "EDIT"
+                        ? Math.max(0, payingOrder.total - (cashVal + digVal))
+                        : Math.max(0, balance - (cashVal + digVal));
 
                 return (
                     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
                         <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4 border border-zinc-200">
                             <div className="flex items-center justify-between border-b pb-3">
                                 <h3 className="text-lg font-black text-[#122241] uppercase">
-                                    Registrar Pago
+                                    {paymentModalMode === "EDIT" ? "Editar Medio / Monto de Pago" : "Registrar Pago"}
                                 </h3>
                                 <button
                                     onClick={() => setPayingOrder(null)}
@@ -323,7 +449,7 @@ export function OrdersManager({
                                     {payingOrder.customerName || payingOrder.userEmail}
                                 </p>
                                 <p className="text-zinc-500">Pedido #{payingOrder.id.slice(0, 8)}</p>
-                                <div className="flex justify-between pt-2 border-t font-bold">
+                                <div className="flex justify-between pt-2 border-t font-bold text-[#122241]">
                                     <span>Total: ${Math.round(payingOrder.total).toLocaleString("es-AR")}</span>
                                     <span>Pagado: ${Math.round(totalPaid).toLocaleString("es-AR")}</span>
                                     <span className="text-amber-700 font-black">Debe: ${Math.round(balance).toLocaleString("es-AR")}</span>
@@ -341,7 +467,7 @@ export function OrdersManager({
                                             value={addCash}
                                             onChange={(e) => setAddCash(e.target.value)}
                                             placeholder="0"
-                                            className="h-11 rounded-xl font-black"
+                                            className="h-11 rounded-xl font-black bg-white text-[#122241] border-zinc-300"
                                         />
                                     </div>
                                     <div className="space-y-1">
@@ -353,7 +479,7 @@ export function OrdersManager({
                                             value={addDigital}
                                             onChange={(e) => setAddDigital(e.target.value)}
                                             placeholder="0"
-                                            className="h-11 rounded-xl font-black"
+                                            className="h-11 rounded-xl font-black bg-white text-[#122241] border-zinc-300"
                                         />
                                     </div>
                                 </div>
@@ -372,7 +498,7 @@ export function OrdersManager({
                                         type="button"
                                         variant="outline"
                                         onClick={() => setPayingOrder(null)}
-                                        className="flex-1 rounded-xl h-11"
+                                        className="flex-1 rounded-xl h-11 bg-zinc-100 text-[#122241] hover:bg-zinc-200 border-zinc-200 font-bold"
                                     >
                                         Cancelar
                                     </Button>
